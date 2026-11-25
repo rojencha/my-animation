@@ -1,0 +1,18 @@
+import React from "react";
+import { Composition } from "remotion";
+import { BridgeShort, BRIDGE_FRAMES } from "./videos/bridge/Bridge";
+import { VoiceShort, VOICE_FRAMES } from "./videos/voice/Voice";
+import { AlarmShort, ALARM_FRAMES } from "./videos/alarm/Alarm";
+import { MondayShort, MONDAY_FRAMES } from "./videos/monday/Monday";
+import { StyleTestShort, STYLE_FRAMES } from "./videos/styletest/StyleTest";
+
+// Register new shorts next to BridgeShort (SKILL.md step 4).
+export const RemotionRoot: React.FC = () => (
+  <>
+    <Composition id="BridgeShort" component={BridgeShort} durationInFrames={BRIDGE_FRAMES} fps={30} width={1080} height={1920} />
+    <Composition id="VoiceShort" component={VoiceShort} durationInFrames={VOICE_FRAMES} fps={30} width={1080} height={1920} />
+    <Composition id="AlarmShort" component={AlarmShort} durationInFrames={ALARM_FRAMES} fps={30} width={1080} height={1920} />
+    <Composition id="StyleTestShort" component={StyleTestShort} durationInFrames={STYLE_FRAMES} fps={30} width={1080} height={1920} />
+    <Composition id="MondayShort" component={MondayShort} durationInFrames={MONDAY_FRAMES} fps={30} width={1080} height={1920} />
+  </>
+);

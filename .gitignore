@@ -1,0 +1,19 @@
+# Remotion / Node
+node_modules/
+project/out/
+out/
+*.log
+# renders and audio (re-create from code)
+*.mp4
+*.wav
+*.mov
+# python
+__pycache__/
+*.pyc
+# private reference footage: never commit
+references/frames/
+references/sheets/
+references/ref2/frames/
+references/**/vids/
+# OS
+.DS_Store
