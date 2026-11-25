@@ -42,6 +42,14 @@ def main(short_dir, out):
         else:
             text, si = w["w"], -1
         items.append({"t": text, "s": w["s"], "e": w["e"], "sent": si})
+    # keep hyphenated words in one cue ("forty-four.")
+    merged = []
+    for it in items:
+        if merged and merged[-1]["t"].endswith("-"):
+            merged[-1] = {"t": merged[-1]["t"] + it["t"], "s": merged[-1]["s"], "e": it["e"], "sent": merged[-1]["sent"]}
+        else:
+            merged.append(it)
+    items = merged
     # group
     cues, i = [], 0
     while i < len(items):

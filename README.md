@@ -34,8 +34,8 @@ It works in steps:
 | `templates/scripts/` | Stills, side-by-side sheets, shot merge, QA, `captions.py` (caption cues from word timings) |
 | `templates/fonts/` | Montserrat ExtraBold for the captions (SIL Open Font License) |
 | `references/` | Measured style reports (numbers, not frames) and the measuring scripts |
-| `project/` | A complete Remotion project with 5 compositions (see below) |
-| `examples/` | Scripts, sources, production notes, word timings and sound code of three finished shorts |
+| `project/` | A complete Remotion project with 6 compositions (see below) |
+| `examples/` | Scripts, sources, production notes, word timings and sound code of four finished shorts |
 
 ### Compositions in `project/`
 | Composition | Short | Length |
@@ -44,6 +44,7 @@ It works in steps:
 | `VoiceShort` | Why Your Recorded Voice Sounds Wrong | ~55 s |
 | `AlarmShort` | Why You Wake Up Just Before Your Alarm | 50 s |
 | `MondayShort` | The "I'll Start Monday" Illusion | 50 s |
+| `BalloonShort` | Paper Balloons Over America (first short in the ref2 look, with captions and fast camera) | 61 s |
 | `StyleTestShort` | 5 s style test of the current character look | 5 s |
 
 All are registered in `project/src/Root.tsx`, at 1080x1920, 30 fps.
@@ -162,7 +163,7 @@ All the numbers are in `CAST.md` and `SCENE.md`.
 
 ## Credits and license
 Based on the free skill from "How to Make Viral Animated Shorts Using Claude (Full Workflow)"
-(github.com/mromidev/claude-animated-shorts). It is extended here with three new shorts, the ref2 character and
+(github.com/mromidev/claude-animated-shorts). It is extended here with four new shorts, the ref2 character and
 scene specs, the `templates/ref2` code and the portable project.
 
 MIT, see `LICENSE`.

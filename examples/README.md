@@ -1,6 +1,6 @@
 # Example shorts
 
-Three finished 50–55 s shorts made with this skill. Each folder holds what is needed to rebuild it. The picture code is
+Four finished 50–61 s shorts made with this skill. Each folder holds what is needed to rebuild it. The picture code is
 in `../project/src/videos/<name>/`.
 
 | Folder | Short | Composition | Code |
@@ -8,6 +8,7 @@ in `../project/src/videos/<name>/`.
 | `recorded-voice/` | Why Your Recorded Voice Sounds Wrong | `VoiceShort` | `project/src/videos/voice/` |
 | `wake-alarm/` | Why You Wake Up Just Before Your Alarm | `AlarmShort` | `project/src/videos/alarm/` |
 | `start-monday/` | The "I'll Start Monday" Illusion | `MondayShort` | `project/src/videos/monday/` |
+| `balloon-bombs/` | Paper Balloons Over America (ref2 look, captions, fast camera; Kokoro speed 1.40) | `BalloonShort` | `project/src/videos/balloon/` |
 
 Each folder contains:
 - **`SCRIPT.md`:** the researched facts with sources, the script, and the visual plan.
