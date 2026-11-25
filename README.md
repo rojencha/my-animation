@@ -8,14 +8,12 @@ colourful 3D world. Everything runs locally:
 
 No AI video generator is involved.
 
-You give Claude a topic. Claude then:
-1. researches the facts,
-2. writes the script,
-3. generates the voice and word timings,
-4. builds the sets and the cast,
-5. plans the camera,
-6. composes the music and sound effects,
-7. renders 1080x1920 and checks every frame before handing you the MP4.
+It works in steps:
+1. **Script (you review it).** Claude researches the facts and writes a script with a solid hook, two alternative
+   hooks, sources and a beat sheet. Then it **stops for your approval** before anything else.
+2. **Production.** After approval: voice and word timings, sets and cast, fast and dynamic camera, music and sound
+   effects, and burned-in captions.
+3. **Delivery.** A 1080x1920 MP4, checked frame by frame.
 
 | | |
 |---|---|
@@ -28,11 +26,13 @@ You give Claude a topic. Claude then:
 |---|---|
 | `SKILL.md` | The skill Claude follows: pipeline, user rules, look values, gotchas |
 | `CAST.md` | Character spec: lumpy gumdrop heads, brush-stroke outlines, faces with attitude, costumes, acting |
-| `SCENE.md` | Sets, light moods, grade (vignette, saturation, warmth), depth of field, camera, transitions, effects |
+| `SCENE.md` | Sets, light moods, grade, depth of field, **fast dynamic camera**, transitions, effects, **caption style** |
+| `SCRIPTING.md` | Hook formulas, pacing (3.9–4.1 words/s), beat timing, and what you get at the script gate |
 | `templates/ref2/` | **Current starting code** for a new short (characters + warm grade, from the style test) |
 | `templates/bridge/` | The original world build: town, painted textures, ink pass, lens blur, grade |
 | `templates/audio/` | Synthesized SFX, music, and the ducked mix with loudness targets |
-| `templates/scripts/` | Stills, side-by-side sheets, shot merge, frame-by-frame QA |
+| `templates/scripts/` | Stills, side-by-side sheets, shot merge, QA, `captions.py` (caption cues from word timings) |
+| `templates/fonts/` | Montserrat ExtraBold for the captions (SIL Open Font License) |
 | `references/` | Measured style reports (numbers, not frames) and the measuring scripts |
 | `project/` | A complete Remotion project with 5 compositions (see below) |
 | `examples/` | Scripts, sources, production notes, word timings and sound code of three finished shorts |
@@ -122,6 +122,22 @@ ffmpeg -i video.mp4 -i mix.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 320
 
 Long renders can be split into chunks with `--frames=0-374` and joined with ffmpeg concat: see
 `project/scripts/render_*_1080.sh`.
+
+## Captions
+Captions are burned in like the reference:
+- **Look:** one word at a time (articles and prepositions join the next word), white Montserrat ExtraBold with a
+  black outline and a short drop shadow.
+- **Position:** centred at 70 % of the frame height.
+- **Timing:** about 3 swaps a second, hard cuts on each word.
+
+To add them to a short:
+
+```bash
+python scripts/captions.py ../examples/start-monday src/videos/monday/captions.json
+```
+
+Then put `<Captions cues={CAPS} />` (from `src/common/Captions.tsx`) on top of the composition. `MondayShort`
+already shows them.
 
 ## The look in one paragraph
 - **Heads:** cream `#ffe6bf` gumdrops (broad crown, round jaw, irregular lumps), outlined with a brush stroke that is

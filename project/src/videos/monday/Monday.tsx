@@ -16,6 +16,8 @@ import { BlendFunction, BloomEffect, ToneMappingEffect, ToneMappingMode } from "
 import { World, loadKit } from "./world";
 import { InkPass, noInkFallback } from "./ink";
 import { LensBlur, GrainEffect } from "./lensblur";
+import { Captions, Cue } from "../../common/Captions";
+import CAPS from "./captions.json";
 import { GradeEffect, GRADES, GRADE_STRENGTH, gradeFor } from "./grade";
 import { Kit } from "./build";
 import { TOTAL, FLASH_AT, SHOTS, layersAt, dofAt, lightMix } from "./story";
@@ -115,6 +117,7 @@ export const MondayShort: React.FC = () => {
     <AbsoluteFill style={{ background: "#0b1433" }}>
       {layersAt(f).map((l, i) => <ShotView key={i ? "over" : "base"} id={l.id} kit={kit} alpha={l.alpha} />)}
       {flash > 0 && <AbsoluteFill style={{ background: "#ffffff", opacity: flash }} />}
+      <Captions cues={CAPS as Cue[]} />
     </AbsoluteFill>
   );
 };

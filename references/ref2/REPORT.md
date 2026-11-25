@@ -73,5 +73,15 @@ Five looks, each lasting 8–15 s, changing with the story beat:
 - Effects are flat 2D sprites in 3D space: flame/energy aura around a fast character, impact rings and sparkles,
   muzzle flash, motion streaks, dust kicks and pebbles, a flying bullet, sweat drops, the dirt print of a face.
 
-## 5. Text
-The reference burns in one-word captions (white bold, black outline). **Our rule stays: no captions** unless the user asks.
+## 5. Text: captions and narration
+- **Captions** are burned in on every word:
+  - text centre at 70.3 % H (measured 0.702–0.706 on 6 frames), horizontally centred,
+  - white heavy sans with a black outline ~4 px at 1280 tall and a short dark drop shadow,
+  - ascender height ~36 px at 1280 tall,
+  - 164 swaps in 56 s (2.9/s), hold median 9 f (p10 4 f, p90 16 f),
+  - 1 word, or a function word plus the next word ("the street", "at noon", "his sides."), punctuation kept,
+    hard swaps with no animation.
+- **Narration:** 219 words in 55.9 s = **3.9 words/s**, 3.8 s of pauses in total. Hook: a 9-word paradox in 2.2 s,
+  then a 3-word rule as the punch line.
+- The user now wants captions in our shorts too (SCENE.md §8), and faster camera work than the reference
+  (SCENE.md §5).

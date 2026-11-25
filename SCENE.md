@@ -35,23 +35,38 @@ Our old `day` preset (blue shade lift, cool shadows) reads too cold and flat nex
 
 ## 4. World build (`build.ts`, `paint.ts`)
 - Painted textures with visible plank and brick lines, wear, posters without real text, and signs with simple
-  blocky lettering only when the story needs a word (still no captions).
+  blocky lettering only when the story needs a word (captions are separate, SCENE.md §8).
 - Ground is never a flat grey: dirt with tracks, pebbles and grass tufts; floors in warm wood; streets in warm stone.
 - The ink on geometry stays as in the bridge build (≈3 px near at 1080 wide, black #0b0a0c, silhouettes and creases).
 - Sky dressing: 2–5 chunky white clouds with ink outlines, utility wires or rooftops crossing the frame.
 
-## 5. Camera (`story.ts`)
-- **Long takes** of 8–15 s. Inside a take the camera keeps moving:
-  - a slow drift plus a **gentle sway** (sine, period 18–24 f, ±1–1.5 % framing, roll ±0.6°),
-  - a push-in of 0.3–0.6 %/f on punch words,
-  - ease-out whips (peak ≤36 px/f at 720p) to follow a moving object to the next subject.
-- About 1 hard cut per short. Change place with an **8 f crossfade** where both shots are already moving, or with
-  a move-through: follow an object, fly through a window or porthole, or **zoom into an eye**. In the eye zoom the
-  pupil fills the frame over ~20 f, then the next scene opens through a round shape.
-- Lens: low (knee to waist height), wide (fov 50–65° vertical), dutch tilt 4–8° on drama and falls.
-- Super close-ups for punches: the face fills the frame, or a hand or prop fills the frame. Characters must be drawn
-  at high resolution for these (see CAST.md §3).
-- Impact kicks: flip-shake decaying over 7 f (unchanged).
+## 5. Camera: FAST and DYNAMIC (user rule, 2026-11-25; replaces the reference's slow long takes)
+The picture must keep pace with a 4 words/s voice and captions that change about 3 times a second.
+- **Change the framing every 1.5–2.5 s** (20–30 framings in a 50 s short), always on a word. Each sentence gets at
+  least one new framing. A cut, a whip or a snap zoom counts as a change; a slow push does not.
+- **Never static.** Every hold pushes 0.4–0.8 %/f, or drifts or orbits. The gentle sway (period 18–24 f,
+  ±1–1.5 %) stays on top.
+- **Snap zoom on punch words:** +15–30 % scale (fov down) in 4–6 f with an ease-out, landing 0–2 f before the
+  word, then a slow creep.
+- **Whip pans** between subjects or places: 6–8 f, peak ≤ 60 px/f at 720p, ease-out, a flip kick on landing.
+  - Optional: a 3-tap directional blur in post while the angular speed is high.
+- **Orbits:** 20–40° around a character over 1–2 s on reveals. Low angles (knee height) for power, high angles for
+  defeat. Dutch tilt 6–12° on panic, falls and twists.
+- **Glides are short:** 8–14 f smootherstep (not 18–40). Hard cuts are fine on beat changes (3–8 per short).
+- **Place changes:**
+  - follow-the-object whips,
+  - fly-through windows or portholes,
+  - eye-zoom wipes (push into a pupil over ~12 f, open on the next scene through a round shape),
+  - or a 6 f crossfade.
+- **Super close-ups** (a face, a hand, a prop filling the frame) on every reveal. Characters are drawn at high
+  resolution for these (CAST.md).
+- **Impact kicks** (a flip-shake decaying over 7 f) on every hit, drop and reveal sound.
+- **Budget check per short:**
+  - framings ≥ 20,
+  - average framing length ≤ 2.5 s,
+  - no camera-static span ≥ 12 f (QA "frozen"),
+  - snap zooms ≥ 5,
+  - whips/orbits ≥ 4.
 
 ## 6. Effects (flat sprites in 3D, `fx*.ts`)
 Speed or energy aura (flame tongues around a body), impact ring with sparkles, motion streaks, dust kicks with
@@ -62,3 +77,19 @@ All have ink edges and are lit or emissive to match the scene.
 Run `python3 -I references/ref2/data/look.py <dir with f/*.jpg>` on frames of your render (scaled to 720x1280). It
 reports vignette, background sharpness, saturation and highlight/shadow tint. Targets: vignette 0.75–0.85,
 bg/mid edge 0.35–0.45, saturation 0.42–0.50, warm highlights +0.15 to +0.25, shadows −0.05 to +0.05.
+
+## 8. Captions (burned in, reference style; measured in `references/ref2/REPORT.md` §5)
+- **Position:** text centre at **70.3 % of the frame height**, horizontally centred, one line. Hold that line in
+  every shot; frame shots so faces and key props stay clear of the band 66–75 % H, or lift the action above it.
+- **Look:**
+  - heavy rounded sans (**Montserrat ExtraBold 800**, bundled at `public/fonts/`, OFL),
+  - white fill, a **black outline ~6 px** at 1080x1920 (`-webkit-text-stroke` 12 px with `paint-order: stroke fill`),
+  - a short dark drop shadow (3, 5 px, 55 %),
+  - font size **74 px** at 1920 tall (ascender height ≈ 54 px).
+- **Text:** spoken case with the punctuation kept ("his sides.", "Eddie."). Mostly one word at a time.
+  Articles, prepositions, possessives and conjunctions join the next word ("a plan.", "at the start"); max 3 words
+  and 14 characters; a cue never crosses a sentence end.
+- **Timing:** hard swaps on the word onset (1 frame early), no pop or fade. About **3 swaps per second**, median hold
+  8–9 f. The cue holds until the next one, or hides 0.12 s after the word when there is a pause over 0.35 s.
+- **Code:** `scripts/captions.py <short_dir> <out.json>` (from `voice/words.json` + `voice/lines.json`), then
+  `src/common/Captions.tsx` as the last layer of the composition.

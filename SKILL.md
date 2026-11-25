@@ -21,8 +21,10 @@ The style reference is a channel studied privately (`references/`: STYLE_BIBLE.m
 - Biggest changes from the bridge/Monday look:
   - Characters: cream heads `#ffe6bf` for everyone, no hair helmets (hats instead), garment torsos with
     3–5 details, 4-finger ink hands, ring-eye expressions.
-  - Picture: +20 % saturation, warm highlights, a vignette, DOF on nearly every shot, 8–15 s moving takes
-    with a gentle sway, crossfade or move-through transitions instead of cuts.
+  - Picture: +20 % saturation, warm highlights, a vignette, DOF on nearly every shot.
+  - Camera: **fast and dynamic** (user rule, SCENE.md §5): a new framing every 1.5–2.5 s, snap zooms on
+    punch words, whips, orbits.
+  - Burned-in captions in the reference's style (SCENE.md §8).
 - **Start new shorts from `templates/ref2/`** (the 5 s style test, 2026-11-25). It is the Monday code plus:
   - lumpy gumdrop heads with a hand-inked `brushRing` outline,
   - charisma faces (heavy lids, rounded brow bars, per-character quirks, ring eyes, sweat drops),
@@ -33,8 +35,23 @@ The style reference is a channel studied privately (`references/`: STYLE_BIBLE.m
   `templates/bridge/` remains the reference for the world build.
 - The ref2 frames are private study material like the rest of `references/`.
 
+## Work in steps (user rule, 2026-11-25)
+1. **Script gate.** Research the facts, then write `SCRIPT.md` by `SCRIPTING.md`:
+   - facts and sources,
+   - the script, word count and estimated length,
+   - two alternative hooks,
+   - a beat sheet.
+
+   Show it to the user and **STOP**. Do not generate the voice, build sets or render until the user approves the
+   script or sends edits. Apply the edits and show it again if they changed the text.
+2. **After approval,** carry on with the next steps: voice, picture, sound, render. Commit after each step and
+   tell the user briefly what is done. If the user asks to review another step (for example stills), stop there too.
+3. Deliver the final MP4 with captions.
+
 User rules that apply:
-- No captions or labels in the video.
+- **Burned-in captions ON**, in the reference style (SCENE.md §8). Generate them with
+  `python scripts/captions.py <short_dir> src/videos/<name>/captions.json` and render with `src/common/Captions.tsx`.
+  No other text labels in the picture.
 - English only.
 - Voice: one steady tone.
 - Jokes are researched real facts.
@@ -42,22 +59,15 @@ User rules that apply:
 - Final export 1080x1920 (`--scale 1`); the user limited renders to 1080p (2K only if asked).
 - Opus max verifies every check.
 - Save after every step.
-- "Just do it" once the script is approved.
+- After the script is approved, work through the remaining steps without asking at every step (still save after each).
 - Do not use the words "luckily" / "unluckily" in scripts (user rule).
-
-## Repo layout (when installed from the GitHub repo)
-- `project/`: the Remotion project (all compositions; run `npm install` once). Commands in this skill that say
-  "your Remotion project" mean this folder or your own copy of it.
-- `examples/<short>/`: SCRIPT.md (facts + sources), NOTES.md, `tools/` (tts.py, words.py, fixwords.py),
-  `audio/sound.py` and the word timings of each finished short. Copy one as the starting folder of a new short.
-- Reference frames and contact sheets are NOT shipped (copyright). `references/reports/*.md` and
-  `references/ref2/REPORT.md` hold the measured numbers. Where a step says to compare against reference frames, use
-  the user's own reference video: extract its frames locally and measure them with `references/ref2/data/*.py`.
 
 ## Pipeline
 1. **Topic and facts.** Pick one surprising true story with a physical cause and effect (it should be visual), plus a simple everyday analogy that explains it.
    - Write the facts with their source at the top of `SCRIPT.md`.
-2. **Script** (~3.7 words/s, 55-70 s). Beat formula from the bridge short:
+2. **Script** by **`SCRIPTING.md`**: a solid hook in ≤ 2.5 s, 3.9–4.1 words/s, 45–60 s, one new picture per
+   sentence, a turn every 8–10 s. **Then stop for the user's review** (see "Work in steps").
+   The older bridge beat formula below still works as a skeleton, but the hook and pacing rules in SCRIPTING.md win:
    - **Hook:** the absurd fact in one line ("Seventy-four soldiers knocked down an iron bridge just by walking across it.").
    - **Setting:** year, place, pride.
    - **Action:** escalation over three or four beats, each a little bigger.
@@ -68,6 +78,8 @@ User rules that apply:
    - **Callback twist:** the ending.
    - Never describe on screen what the viewer already sees.
 3. **Voice.** Record or generate `voice.wav`, then make its word timings `words.json` (any speech-to-text with word times).
+   - Then build the caption cues: `python scripts/captions.py <short_dir> src/videos/<name>/captions.json`, and mount
+     `<Captions cues={CAPS} />` as the last layer of the composition (above flashes and crossfades).
    - Put them in the project folder, e.g. `~/bridge-short/voice/`.
    - Hand-fix the word timings. Everything is timed to words.json.
 4. **Shot plan** in `story.ts` (camera, transitions and light moods per `SCENE.md`; cast per `CAST.md`): copy `templates/bridge/` (the final bridge source, same as `src/videos/bridge/` of your Remotion project) to `src/videos/<name>/`, register a new composition next to `BridgeShort` in `src/Root.tsx`, and rename it.
@@ -136,7 +148,8 @@ lighting 5-6, ink 6, textures 5-6, characters 7, depth 6-7, composition 6-7 (fro
 > - **Characters:** cream heads H/W ~1.0, a rounded-rectangle garment torso, 4-finger ink hands.
 > - **Colour:** frame saturation ~0.45, vignette corners 0.82×, warm highlights.
 > - **Depth:** DOF on almost every shot, with the background at ~0.4× the subject edge energy.
-> - **Camera:** a gentle 20 f sway is wanted, so "no hand-held float" no longer applies. About 1 hard cut per short.
+> - **Camera:** FAST and DYNAMIC per SCENE.md §5: a new framing every 1.5–2.5 s, snap zooms, whips, orbits,
+>   8–14 f glides, with a gentle sway on top. The slower glide and push numbers below are out of date.
 - **Ink:**
   - World lines: about 3 px at 1080 wide, near-black #0b0a0c, nearly constant with distance. Silhouettes, depth jumps and normal creases only. No line on wall/floor joins or the horizon. Character cards are never outlined by the world ink.
   - Character ink: dark plum #201628-#2f1d28, thicker on the bottom/shadow side.
