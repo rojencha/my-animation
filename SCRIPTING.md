@@ -4,7 +4,7 @@ The script is the first gate. Claude writes it, then **stops and waits for the u
 steps"). Nothing is voiced, built or rendered before the user approves the script.
 
 Measured on the reference (`references/ref2/REPORT.md`):
-- **Speed:** 3.9 words/s, with less than 4 s of pauses over 56 s.
+- **Speed:** the reference reads 3.9 words/s; our ElevenLabs voice reads ~3.75 words/s with trimmed pauses, so plan ~220 words for 60 s.
 - **Hook:** a 9-word paradox in the first 2.2 s, then a 3-word punch line.
 - **Captions:** they change about 3 times a second, so every second has to carry a word worth reading.
 
@@ -33,7 +33,7 @@ Measured on the reference (`references/ref2/REPORT.md`):
 - **Write 3 hooks.** Put the best one in the script and list the other two under it for the user to swap in.
 
 ## 2. Pacing
-- **3.9–4.1 words/s** for the voice. Set the TTS speed to land there; it is nonlinear in Kokoro, so check the result.
+- **~3.75 words/s** for the ElevenLabs voice (`scripts/eleven_tts.py`, pauses trimmed): **~220 words for 60 s**. Count words before the script gate.
 - **Pauses:** under 0.15 s between sentences, under 0.1 s inside lines. Total pauses under 4 s for a 50 s short.
 - **Sentence length:** median ≤ 11 words, none over 18. Mix long and short: a long setup, then a short punch.
 - **One new picture per sentence:** every sentence must change what is on screen (a new action, framing, prop or
@@ -62,7 +62,7 @@ Measured on the reference (`references/ref2/REPORT.md`):
 
 ## 5. What the user gets at the script gate (SCRIPT.md)
 1. **Facts + sources** (with caveats where a source was only a summary).
-2. **The script,** one line per caption-friendly sentence, plus a word count and an estimated length at 4 words/s.
+2. **The script,** one line per caption-friendly sentence, plus a word count and an estimated length at 3.75 words/s (ElevenLabs).
 3. **Two alternative hooks.**
 4. **A beat sheet:** what is on screen per sentence, the set, the light mood, the camera move, and the punch words
    that get a snap zoom or a kick.

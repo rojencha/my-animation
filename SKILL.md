@@ -65,7 +65,7 @@ User rules that apply:
 ## Pipeline
 1. **Topic and facts.** Pick one surprising true story with a physical cause and effect (it should be visual), plus a simple everyday analogy that explains it.
    - Write the facts with their source at the top of `SCRIPT.md`.
-2. **Script** by **`SCRIPTING.md`**: a solid hook in ≤ 2.5 s, 3.9–4.1 words/s, 45–60 s, one new picture per
+2. **Script** by **`SCRIPTING.md`**: a solid hook in ≤ 2.5 s, ~3.75 words/s (ElevenLabs, ~220 words per 60 s), 45–60 s, one new picture per
    sentence, a turn every 8–10 s. **Then stop for the user's review** (see "Work in steps").
    The older bridge beat formula below still works as a skeleton, but the hook and pacing rules in SCRIPTING.md win:
    - **Hook:** the absurd fact in one line ("Seventy-four soldiers knocked down an iron bridge just by walking across it.").
@@ -77,17 +77,30 @@ User rules that apply:
    - **Consequence:** the rule it created.
    - **Callback twist:** the ending.
    - Never describe on screen what the viewer already sees.
-3. **Voice.** Record or generate `voice.wav`, then make its word timings `words.json` (any speech-to-text with word times).
+3. **Voice: ElevenLabs** (user rule, 2026-11-26). Put the approved script, one sentence per line, in
+   `<short_dir>/voice/script.txt` and run `python scripts/eleven_tts.py <short_dir>`: one request for the whole script
+   (steady tone), word times straight from the API's character alignment, pauses trimmed to 0.14 s.
+   - Default voice Liam (`TX3LPaxmHKxFdv7VOQHJ`) at speed 1.2, stability 0.6; pick another premade voice only when the
+     script's tone clearly needs it (list: `GET /v1/voices`). The key comes from the environment's proxy, never a file.
+   - Natural pace is ~3.75 words/s: **a 60 s short holds ~220 words** (≤ 240 with `--tempo 1.07`). Never speed a line
+     past ~1.1x to fit a picture: re-time the picture instead.
+   - Voice comes BEFORE the shot plan, so every frame constant is timed to the final read. Retrofitting a new voice onto
+     a finished picture: `shorts/cringe-memory/tools/warp.py` (smooth story->output frame warp anchored on line starts
+     and punch words; the composition and sound.py read `voice/warp.json`).
    - Then build the caption cues: `python scripts/captions.py <short_dir> src/videos/<name>/captions.json`, and mount
      `<Captions cues={CAPS} />` as the last layer of the composition (above flashes and crossfades).
    - Put them in the project folder, e.g. `~/bridge-short/voice/`.
    - Hand-fix the word timings. Everything is timed to words.json.
 4. **Shot plan** in `story.ts` (camera, transitions and light moods per `SCENE.md`; cast per `CAST.md`): copy `templates/bridge/` (the final bridge source, same as `src/videos/bridge/` of your Remotion project) to `src/videos/<name>/`, register a new composition next to `BridgeShort` in `src/Root.tsx`, and rename it.
+   - **Ref2-style shorts: start from `project/src/videos/cringe/`** (latest: `looks.ts` model sheet, no sway, kicks only
+     on scripted jolts, time-warp hook). The balloon folder still has the old `swayCam`; do not copy it.
    - `SHOTS`: id, a/b frames, light day/golden, crowd mode, `tau` story time.
    - `XFADE`: crossfades at place/time changes.
    - `FLASH_AT`: a white flash after the hook.
    - `CAMS`: per-shot keys `{f, dur?, cut?, s: f => {pos, look, fov, roll}}`.
-   - `KICKS`: impact flip-shakes.
+   - `KICKS`: impact flip-shakes **only where the script itself is a jolt** (an alarm goes off, a crash, a slam): 0-2
+     per short. Punch words get snap zooms or cuts, not shakes (user note 2026-11-26: shakes on every beat read as jitter).
+   - **No hand-held sway / float on any shot** (the old `swayCam` wobble is banned). Holds creep with a smooth push-in.
    - `DOF`/`dofAt`: lens blur per beat.
    - `FOREGROUND`: near framing props.
    - Every visual reaction lands 0-3 frames before its word.
@@ -97,7 +110,12 @@ User rules that apply:
    - `build.ts`: town, houses and Kenney CC0 kit props, recoloured, with sight-line culling of anything blocking a camera.
    - `paint.ts`: HD Canvas2D painted textures with seams painted in as dark tints.
    - `world.ts`: sky shader, fog = horizon colour, river, per-frame posing, sun frozen per shot and camera-relative.
-6. **Characters.**
+6. **Characters.** Keep every recurring character identical across shots (user note 2026-11-26):
+   - One model sheet file (`looks.ts`): outfit + **one head/face seed per PERSON** (child and adult versions of the same
+     person share the seed and hair; a change of clothes keeps the face, moustache, tie).
+   - Give each main character a colour and silhouette no one else in the cast has (the dad must not read as the hero).
+   - Photos, posters, thought bubbles and screens draw the **same `bodyFront` models**, never separate doodles.
+   - Look-check: a contact sheet of every shot each character appears in, side by side, before the render.
    - `toon.ts`: the Canvas2D `Pen` drawing API, 600x1000 design canvas, soles at y = 975, bean heads, stick limbs, plum variable-width outline, face library.
    - `cast.ts`: camera-facing billboards, crowds, effect cards, blinks, walk cycles. All billboards go on the `NOINK` layer.
    - `cardshade.ts`: cards lit by the scene light, no emissive.
@@ -141,7 +159,7 @@ lighting 5-6, ink 6, textures 5-6, characters 7, depth 6-7, composition 6-7 (fro
   14 expressions; adults 3.5 head-heights; walk bob 5 %, lean 1-7°, planted 0.8 m stride; blinks 0.5-2.3 s; tight
   contact shadow ~.5 under the feet + sun-direction tail by day; golden rim inner only (never an offset outer copy).
 - **Camera** (`story.ts`): cuts on big jumps, smootherstep glides 18-40 f, every hold creeps (no static hold ≥4 f),
-  flip kicks decaying over 7 f on impacts, 4-4.6° rolls, foreground props (`FOREGROUND`) in ~1/3 of shots.
+  flip kicks decaying over 7 f only on a scripted jolt (0-2 per short), 4-4.6° rolls, foreground props (`FOREGROUND`) in ~1/3 of shots.
 
 ## Look targets (measured from the reference; see references/reports/)
 > **Superseded where they conflict** by `references/ref2/REPORT.md` → `CAST.md` / `SCENE.md`:
@@ -164,7 +182,7 @@ lighting 5-6, ink 6, textures 5-6, characters 7, depth 6-7, composition 6-7 (fro
   - Hard cuts on big jumps. Everything else is a smootherstep glide of 18-40 f, peak ≤ 25 px/f at 720p.
   - Every hold pushes in 0.15-0.35 %/f, with 0.6 %/f on punch words.
   - Rolls of 4-5°.
-  - No hand-held float. Impact shakes flip sign every frame and decay over 7 f.
+  - No hand-held float. Impact shakes flip sign every frame and decay over 7 f, and only on a scripted jolt (0-2 per short).
 - **Characters:**
   - About 3.5 head-heights tall, legs 1.4 HH.
   - Stick limbs about 0.055 of head width, ink-dot hands.
