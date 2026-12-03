@@ -10,7 +10,7 @@
 let g; export const useCtx = (c) => { g = c; };
 const INK = '#1b1517', TAU = Math.PI * 2;
 
-let seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+let seed = 3; export const reseed = (s = 3) => { seed = s; }; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const rgba = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 const shadeHex = (h, k) => { const n = parseInt(h.slice(1), 16); const f = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
 
@@ -81,6 +81,8 @@ const FACES = {
   angry: { eye: 'half', brow: [-0.45, -0.45], mouth: 'frown' },
   sad: { eye: 'dot', brow: [0.4, 0.4], mouth: 'wobble', sad: 1 },
   laugh: { eye: 'happy', brow: [0.15, 0.15], mouth: 'grin', blush: 1 },
+  sleep: { eye: 'closed', brow: [0.08, 0.08], mouth: 'smile' },
+  tired: { eye: 'tired', brow: [0.3, 0.3], mouth: 'wobble' },
 };
 const face = (cx, cy, w, h, expr, opt = {}) => {
   const F = FACES[expr], ex = w * 0.15, ey = cy + h * 0.05, er = w * 0.062;
@@ -90,6 +92,9 @@ const face = (cx, cy, w, h, expr, opt = {}) => {
     if (F.eye === 'dot') { g.beginPath(); g.ellipse(x, ey + (F.sad ? h * 0.02 : 0), er * 0.9, er * 1.2, 0, 0, TAU); g.fillStyle = INK; g.fill(); g.beginPath(); g.arc(x - er * 0.3, ey - er * 0.45, er * 0.28, 0, TAU); g.fillStyle = '#fff'; g.fill(); }
     if (F.eye === 'half') { g.save(); g.beginPath(); g.rect(x - er * 2, ey - er * 0.15 + (expr === 'angry' ? 0 : 0), er * 4, er * 3); g.clip(); g.beginPath(); g.ellipse(x, ey, er * 1.25, er * 1.05, 0, 0, TAU); g.fillStyle = INK; g.fill(); g.restore(); g.beginPath(); g.moveTo(x - er * 1.4, ey - er * 0.15); g.lineTo(x + er * 1.4, ey - er * 0.15 + (expr === 'angry' ? -s * er * 0.5 : 0)); ink(w * 0.03); }
     if (F.eye === 'shock') { g.beginPath(); g.arc(x, ey, er * 1.6, 0, TAU); g.fillStyle = '#fff'; g.fill(); ink(w * 0.022); g.beginPath(); g.arc(x, ey, er * 0.42, 0, TAU); g.fillStyle = INK; g.fill(); }
+    if (F.eye === 'closed') { g.beginPath(); g.arc(x, ey - er * 0.5, er * 1.05, Math.PI * 0.15, Math.PI * 0.85); ink(w * 0.03); }
+    if (F.eye === 'tired') { g.save(); g.beginPath(); g.rect(x - er * 2, ey + er * 0.25, er * 4, er * 3); g.clip(); g.beginPath(); g.ellipse(x, ey, er * 1.2, er * 1.0, 0, 0, TAU); g.fillStyle = INK; g.fill(); g.restore(); g.beginPath(); g.moveTo(x - er * 1.4, ey + er * 0.25); g.lineTo(x + er * 1.4, ey + er * 0.25); ink(w * 0.03);
+      for (const k of [1.6, 2.3]) { g.beginPath(); g.arc(x, ey + er * (k - 1.2), er * 1.2, Math.PI * 0.2, Math.PI * 0.8); g.lineWidth = w * 0.014; g.strokeStyle = 'rgba(90,60,90,0.55)'; g.stroke(); } }
     if (F.eye === 'happy') { g.beginPath(); g.arc(x, ey + er * 0.6, er * 1.05, Math.PI * 1.1, Math.PI * 1.9); ink(w * 0.035); }
     const [r0, r1] = F.brow, ang = s < 0 ? r0 : r1;
     brow(x, ey - h * 0.21 + (F.eye === 'shock' ? -h * 0.05 : 0), s, w, ang, w * 0.075);

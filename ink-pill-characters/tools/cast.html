@@ -16,6 +16,6 @@ txt(TITLE, 60, 78, 46, '#2c2a33', 900, 'left');
 txt(`${CAST.length} character${CAST.length === 1 ? "" : "s"} · one house style (INK-PILL CAST) · each = one preset in tools/casts/${key}.js`, 62, 112, 18, '#6a6474', 500, 'left');
 for (let r = 0; r < rows; r++) { g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.roundRect(40, 140 + r * 515, 1520, 495, 22); g.fill(); }
 CAST.forEach((o, i) => { const n = Math.min(5, CAST.length - Math.floor(i / 5) * 5), col = i % 5, row = Math.floor(i / 5), x = 800 + (col - (n - 1) / 2) * 305, y = 560 + row * 515;
-  figure(x, y, 120, o); txt(o.name || '', x, y + 44, 20, '#2c2a33', 900); txt(o.role || '', x, y + 68, 15, '#6a6474', 500); });
+  o.draw ? o.draw(x, y, 120) : figure(x, y, 120, o); txt(o.name || '', x, y + 44, 20, '#2c2a33', 900); txt(o.role || '', x, y + 68, 15, '#6a6474', 500); });
 window.__done = true;
 </script></body></html>

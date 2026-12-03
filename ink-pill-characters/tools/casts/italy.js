@@ -1,6 +1,6 @@
 // "First Night" cast: Sam the traveller in Rome, the locals he meets, and the sleep-lab pair.
 // House INK-PILL style: house face for everyone, identity from headwear / hair, outfit, one prop and a palette.
-import { INK, TAU, rnd, eggPath, ink, ribbing, stripes, tweed, glossHair, formShade, stitch } from '../cast2d.js';
+import { INK, TAU, rnd, eggPath, ink, ribbing, stripes, tweed, glossHair, formShade, stitch, outlineHeavy } from '../cast2d.js';
 import { g, HAIR, GREY, line, fillInk, circle, scatter, cap } from './kit.js';
 
 export const TITLE = 'FIRST NIGHT CAST';
@@ -118,4 +118,53 @@ export const BEN = {   // the sleep-lab volunteer: striped pyjamas, an EEG cap w
     line([[cx + W * 0.62, hy - H * 0.3], [cx + W * 0.7, hy + H * 0.4]], W * 0.03, '#3a3a44'); },
 };
 
-export const ITALY = [SAM, MARCO, GIULIA, ROSA, LUCA, LENA, BEN];
+
+// =====================================================================================
+// The mallards (Rattenborg 1999 studied mallards sleeping in a row). Not people, so no figure():
+// a duck(cx, y0, W, o) drawer in the same ink: doubled outline, form shading, the house dot eye + wedge brow.
+//   o.sex 'drake' | 'hen', o.eye 'open' | 'closed', o.dir 1 (faces right) | -1, o.water true = floating (no feet)
+const duckBody = (cx, by, W) => { g.beginPath(); g.moveTo(cx - W * 0.62, by - W * 0.12); g.quadraticCurveTo(cx - W * 0.86, by - W * 0.38, cx - W * 0.7, by - W * 0.2);   // tail flick
+  g.quadraticCurveTo(cx - W * 0.6, by + W * 0.22, cx - W * 0.05, by + W * 0.24); g.quadraticCurveTo(cx + W * 0.5, by + W * 0.24, cx + W * 0.5, by - W * 0.06);
+  g.quadraticCurveTo(cx + W * 0.42, by - W * 0.36, cx + W * 0.08, by - W * 0.3); g.quadraticCurveTo(cx - W * 0.35, by - W * 0.26, cx - W * 0.62, by - W * 0.12); g.closePath(); };
+export const duck = (cx, y0, W, o = {}) => {
+  const dir = o.dir ?? 1, drake = (o.sex ?? 'drake') === 'drake', by = y0 - W * (o.water ? 0.12 : 0.42);
+  g.save(); g.translate(cx, 0); g.scale(dir, 1); g.translate(-cx, 0);
+  if (!o.water) { g.save(); g.filter = 'blur(5px)'; g.beginPath(); g.ellipse(cx, y0 + 2, W * 0.55, W * 0.07, 0, 0, TAU); g.fillStyle = 'rgba(40,25,30,0.3)'; g.fill(); g.restore();
+    for (const s of [-1, 1]) { line([[cx + s * W * 0.12, by + W * 0.2], [cx + s * W * 0.14, y0 - 4]], W * 0.03, INK); fillInk(() => { g.beginPath(); g.ellipse(cx + s * W * 0.14 + W * 0.06, y0 - 4, W * 0.09, W * 0.03, 0, 0, TAU); }, '#f08a2c', W * 0.014); } }
+  // body
+  duckBody(cx, by, W); g.fillStyle = drake ? '#b9b6ae' : '#a47a52'; g.fill();
+  g.save(); duckBody(cx, by, W); g.clip();
+  if (drake) { g.fillStyle = '#7a3e2a'; g.beginPath(); g.ellipse(cx + W * 0.4, by, W * 0.22, W * 0.26, 0, 0, TAU); g.fill();          // chestnut breast
+    g.fillStyle = '#1d1a1f'; g.beginPath(); g.ellipse(cx - W * 0.66, by - W * 0.08, W * 0.18, W * 0.2, 0, 0, TAU); g.fill();            // black tail
+    for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(cx - W * 0.5 + rnd() * W * 0.8, by - W * 0.2 + rnd() * W * 0.36, 3, 1.2); } }
+  else for (let i = 0; i < 70; i++) { const x = cx - W * 0.6 + rnd() * W * 1.1, y = by - W * 0.25 + rnd() * W * 0.45; g.beginPath(); g.ellipse(x, y, W * 0.03, W * 0.015, -0.3, 0, TAU); g.fillStyle = rnd() < 0.5 ? 'rgba(60,35,20,0.5)' : 'rgba(240,215,170,0.45)'; g.fill(); }
+  // the wing: a darker leaf with the blue-violet speculum stripe
+  g.beginPath(); g.moveTo(cx - W * 0.5, by - W * 0.14); g.quadraticCurveTo(cx, by - W * 0.3, cx + W * 0.28, by - W * 0.04); g.quadraticCurveTo(cx - W * 0.05, by + W * 0.1, cx - W * 0.5, by - W * 0.14);
+  g.fillStyle = drake ? '#8f8b84' : '#7d5838'; g.fill(); g.save(); g.clip(); g.fillStyle = '#3f4fb8'; g.beginPath(); g.moveTo(cx - W * 0.5, by - W * 0.14); g.lineTo(cx - W * 0.22, by - W * 0.24); g.lineTo(cx - W * 0.16, by - W * 0.06); g.lineTo(cx - W * 0.5, by - W * 0.1); g.fill(); g.restore();
+  g.beginPath(); g.moveTo(cx - W * 0.5, by - W * 0.14); g.quadraticCurveTo(cx, by - W * 0.3, cx + W * 0.28, by - W * 0.04); g.quadraticCurveTo(cx - W * 0.05, by + W * 0.1, cx - W * 0.5, by - W * 0.14); g.lineWidth = W * 0.014; g.strokeStyle = 'rgba(27,21,23,0.55)'; g.stroke();
+  formShade(cx - W * 0.86, by - W * 0.4, W * 1.36, W * 0.64, 1.0, 0.2);
+  g.restore(); outlineHeavy(() => duckBody(cx, by, W), W, 0.03);
+  if (drake) for (const s of [0, 1]) { g.beginPath(); g.arc(cx - W * 0.68 + s * W * 0.05, by - W * 0.3, W * 0.05, Math.PI * 0.2, Math.PI * 1.5); ink(W * 0.022); }   // the curled drake feathers
+  // head on a short neck
+  const hx = cx + W * 0.34, hy = by - W * 0.4, hr = W * 0.24;
+  const head = () => { g.beginPath(); g.ellipse(hx, hy, hr * 1.05, hr * 0.92, 0, 0, TAU); };
+  g.beginPath(); g.roundRect(hx - hr * 0.55, hy, hr * 1.1, W * 0.2, hr * 0.4); g.fillStyle = drake ? '#1f6b4a' : '#a47a52'; g.fill(); ink(W * 0.026);
+  if (drake) { g.fillStyle = '#f4f1ea'; g.fillRect(hx - hr * 0.52, hy + W * 0.13, hr * 1.04, W * 0.035); }                               // white collar
+  head(); g.fillStyle = drake ? '#1f6b4a' : '#a47a52'; g.fill();
+  g.save(); head(); g.clip();
+  if (drake) { const gr = g.createLinearGradient(hx - hr, hy - hr, hx + hr, hy + hr); gr.addColorStop(0, 'rgba(120,230,170,0.45)'); gr.addColorStop(0.5, 'rgba(60,120,200,0.15)'); gr.addColorStop(1, 'rgba(0,0,0,0.25)'); g.fillStyle = gr; g.fillRect(hx - hr * 2, hy - hr * 2, hr * 4, hr * 4); }
+  else { g.fillStyle = 'rgba(50,30,20,0.55)'; g.fillRect(hx - hr * 2, hy - hr * 0.1, hr * 4, hr * 0.14); }                                 // the hen's dark eye-stripe
+  formShade(hx - hr, hy - hr, hr * 2, hr * 2, 0.8, 0.2); g.restore(); outlineHeavy(head, W, 0.028);
+  // the bill
+  fillInk(() => { g.beginPath(); g.moveTo(hx + hr * 0.75, hy - hr * 0.05); g.quadraticCurveTo(hx + hr * 1.75, hy - hr * 0.12, hx + hr * 1.8, hy + hr * 0.18); g.quadraticCurveTo(hx + hr * 1.3, hy + hr * 0.36, hx + hr * 0.72, hy + hr * 0.32); g.closePath(); }, drake ? '#f2c63a' : '#d98a3a', W * 0.022);
+  // the house eye + wedge brow
+  const ex = hx + hr * 0.3, ey = hy - hr * 0.08, er = W * 0.045;
+  if ((o.eye ?? 'open') === 'open') { g.beginPath(); g.ellipse(ex, ey, er * 0.9, er * 1.15, 0, 0, TAU); g.fillStyle = INK; g.fill(); g.beginPath(); g.arc(ex - er * 0.3, ey - er * 0.45, er * 0.3, 0, TAU); g.fillStyle = '#fff'; g.fill();
+    g.beginPath(); g.moveTo(ex - er * 1.3, ey - er * 1.6); g.lineTo(ex + er * 1.4, ey - er * 2.1); g.lineTo(ex + er * 1.4, ey - er * 1.5); g.closePath(); g.fillStyle = INK; g.fill(); }
+  else { g.beginPath(); g.arc(ex, ey - er * 0.6, er * 1.1, Math.PI * 0.15, Math.PI * 0.85); ink(W * 0.024); }
+  g.restore();
+};
+export const DRAKE = { name: 'MALLARD (DRAKE)', role: 'end of the row · one eye open', draw: (x, y, W) => duck(x, y, W * 1.25, { sex: 'drake', eye: 'open', dir: -1 }) };
+export const HEN = { name: 'MALLARD (HEN)', role: 'middle of the row · both eyes shut', draw: (x, y, W) => duck(x, y, W * 1.25, { sex: 'hen', eye: 'closed', dir: 1 }) };
+
+export const ITALY = [SAM, MARCO, GIULIA, ROSA, LUCA, LENA, BEN, DRAKE, HEN];
