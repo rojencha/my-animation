@@ -85,7 +85,7 @@ const FACES = {
   tired: { eye: 'tired', brow: [0.3, 0.3], mouth: 'wobble' },
 };
 const face = (cx, cy, w, h, expr, opt = {}) => {
-  const F = FACES[expr], ex = w * 0.15, ey = cy + h * 0.05, er = w * 0.062;
+  const F = opt.blink ? { ...FACES[expr], eye: 'closed' } : FACES[expr], ex = w * 0.15, ey = cy + h * 0.05, er = w * 0.062;
   if (F.blush ?? opt.blush) for (const s of [-1, 1]) { const gr = g.createRadialGradient(cx + s * w * 0.27, ey + h * 0.16, 2, cx + s * w * 0.27, ey + h * 0.16, w * 0.11); gr.addColorStop(0, `rgba(${lum(skinHex(opt.skin)) < 0.55 ? '200,70,80,0.38' : '255,120,140,0.45'})`); gr.addColorStop(1, 'rgba(255,120,140,0)'); g.fillStyle = gr; g.fillRect(cx - w, cy - h, 2 * w, 2 * h); }
   for (const s of [-1, 1]) {
     const x = cx + s * ex;
