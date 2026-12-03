@@ -135,6 +135,17 @@ const glossHair = (cx, cy, w, h, col, clipHead = true) => {   // strands + a glo
 // head h/w .84, overlaps the torso by .12W; torso a capsule .66W wide, .95W tall; legs 1.05W; limbs .036W; hands .04W blobs
 const capsule = (cx, top, tw, T) => { g.beginPath(); g.roundRect(cx - tw / 2, top, tw, T, [tw * 0.42, tw * 0.42, tw * 0.5, tw * 0.5]); };
 const HEAD_HW = 0.84;
+/** a lower garment hanging from the waist: { col, len (W below the torso bottom), flare (W), pleats, hem, texture(x0,y0,w,h) } */
+const skirtDraw = (cx, top, tw, T, W, k) => {
+  const y0 = top + T * 0.62, y1 = top + T + (k.len ?? 0.45) * W, half0 = tw * 0.47, half1 = tw * 0.5 + (k.flare ?? 0.1) * W;
+  const path = () => { g.beginPath(); g.moveTo(cx - half0, y0); g.lineTo(cx + half0, y0); g.lineTo(cx + half1, y1 - W * 0.03); g.quadraticCurveTo(cx + half1, y1, cx + half1 - W * 0.04, y1); g.lineTo(cx - half1 + W * 0.04, y1); g.quadraticCurveTo(cx - half1, y1, cx - half1, y1 - W * 0.03); g.closePath(); };
+  path(); g.fillStyle = k.col; g.fill(); g.save(); path(); g.clip();
+  k.texture && k.texture(cx - half1, y0, half1 * 2, y1 - y0);
+  for (let i = 1; i < (k.pleats ?? 0); i++) { const u = i / (k.pleats); const xa = cx - half0 + 2 * half0 * u, xb = cx - half1 + 2 * half1 * u; g.beginPath(); g.moveTo(xa, y0); g.lineTo(xb, y1); g.strokeStyle = 'rgba(0,0,0,0.28)'; g.lineWidth = 2.5; g.stroke(); g.beginPath(); g.moveTo(xa + 3, y0); g.lineTo(xb + 3, y1); g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 2; g.stroke(); }
+  if (k.hem) { g.fillStyle = k.hem; g.fillRect(cx - half1, y1 - W * 0.06, half1 * 2, W * 0.06); }
+  formShade(cx - half1, y0, half1 * 2, y1 - y0, 1.1, 0.25); g.restore();
+  outlineHeavy(path, W, 0.03);
+};
 const limb = (pts, W, w = 0.036) => { g.beginPath(); g.moveTo(...pts[0]); if (pts.length === 3) g.quadraticCurveTo(...pts[1], ...pts[2]); else pts.slice(1).forEach((q) => g.lineTo(...q)); ink(W * w); };
 const outlineHeavy = (pathFn, W, k = 0.034) => { pathFn(); ink(W * k); g.save(); g.translate(W * 0.008, W * 0.012); pathFn(); ink(W * k * 0.8); g.restore(); };
 const figure = (cx, y0, W, o) => {
@@ -153,6 +164,7 @@ const figure = (cx, y0, W, o) => {
   // the upper body leans a little from the hips
   g.save(); g.translate(cx, hipY); g.rotate(lean * dir); g.translate(-cx, -hipY);
   o.behind && o.behind(cx, top, tw, T, W);
+  if (o.skirt) skirtDraw(cx, top, tw, T, W, o.skirt);
   capsule(cx, top, tw, T); g.fillStyle = o.cloth; g.fill();
   g.save(); capsule(cx, top, tw, T); g.clip();
   o.texture && o.texture(cx, top, tw, T);
@@ -164,7 +176,10 @@ const figure = (cx, y0, W, o) => {
   o.over && o.over(cx, top, tw, T, W);
   // arms from the shoulders, round ink hands
   const arms = P.arms || [[-1, [-0.1, 0.32], [-0.14, 0.62]], [1, [0.12, 0.3], [0.16, 0.6]]];
-  for (const [s, e, h] of arms) { const sh = [cx + s * tw * 0.46, top + T * 0.24], el = [sh[0] + e[0] * W, sh[1] + e[1] * W], ha = [sh[0] + h[0] * W, sh[1] + h[1] * W]; limb([sh, el, ha], W, 0.032); g.beginPath(); g.arc(...ha, W * 0.042, 0, TAU); g.fillStyle = INK; g.fill(); }
+  const hands = {};
+  o.propBack && o.propBack(cx, top, tw, T, W);
+  for (const [s, e, h] of arms) { const sh = [cx + s * tw * 0.46, top + T * 0.24], el = [sh[0] + e[0] * W, sh[1] + e[1] * W], ha = [sh[0] + h[0] * W, sh[1] + h[1] * W]; hands[s] = ha; limb([sh, el, ha], W, 0.032); g.beginPath(); g.arc(...ha, W * 0.042, 0, TAU); g.fillStyle = INK; g.fill(); }
+  o.prop && o.prop(hands, W, cx, top, tw, T);
   // head, tucked over the torso top, a slight tilt
   const hy = top + W * 0.12 - H / 2;
   g.save(); g.translate(cx, hy); g.rotate((P.tilt ?? -3) * Math.PI / 180 * dir); g.translate(-cx, -hy);
@@ -256,6 +271,9 @@ const leo = {
 
 
 export { figure, maya, dev, nani, leo, FACES, face, INK };
+// building blocks for new casts (style/tools/casts/*.js)
+export const ctx = () => g;
+export { TAU, rnd, rgba, shadeHex, eggPath, ink, formShade, ribbing, cable, quilt, stripes, tweed, stitch, glossHair, capsule, limb, outlineHeavy, headFill };
 
 /** a character drawn + lit for a 3D shot: ambient multiply, an overlay key from one side, a thin far-edge rim.
  *  Overlay (never screen) keeps the ink black and the whites white. Returns a 600x900 canvas, soles at y=880. */

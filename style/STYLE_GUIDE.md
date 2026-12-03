@@ -150,3 +150,17 @@ Each pass fixed what the comparison showed:
 2. Subjects sat out of frame.
 3. The practical lamp was off-frame, then blew out.
 4. A flat horizon cut through a character's head.
+
+## 10. Big casts (10+ characters, themed outfits)
+Proven with `style/sheets/japan_cast.png`, ten Japan tradition characters from `style/tools/casts/japan.js`.
+- Put one file per theme in `style/tools/casts/<theme>.js` and one preset per character. The face, ink, skin and construction always stay the house ones; never caricature features to show where someone is from.
+- Make the characters different through these:
+  - **head silhouette:** a topknot, a bun, a hood, a cone hat, a shaved head, long hair;
+  - **body width:** `tw` 0.62–0.98; a heavy build gets short legs;
+  - **a lower garment** through `skirt` (`{col, len, flare, pleats, hem, texture}`), for a hakama, a kimono hem or a robe;
+  - **one prop in the hands** through `prop(hands, W, …)`, plus `propBack` for things worn on the back;
+  - **a palette** of 2–4 colours.
+- Research the outfit so it is accurate. For example, a kimono collar crosses left over right (`yCollar`).
+- Keep a cast sheet of the whole set and use the same preset in every shot.
+- `figure(cx, y0, W, o)` options: `o.skirt`, `o.prop`, `o.propBack`, `o.behind`, `o.over`, `o.hairBack`, `o.hairOver`. Shared drawing helpers are exported from `cast2d.js` (`ctx`, `ink`, `glossHair`, `formShade`, `ribbing`, `quilt`, …).
+- Gotcha: `prop` draws before the head. A tall prop (a parasol) must clear the hair, or tilt back over the shoulder.
