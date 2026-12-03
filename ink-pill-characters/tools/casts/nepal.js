@@ -88,7 +88,7 @@ export const DOLMA = {   // a Sherpa woman: a dark chuba, a pink blouse, the str
 export const GANESH = {   // a Gurkha soldier: the slouch hat (Hat Terai) with crossed-khukuri badge, olive uniform, khukuri on the belt
   name: 'GANESH', role: 'Gurkha soldier', cloth: '#5e6b45', tw: 0.68, torso: 1.0, legs: 1.02, expr: 'cool', dir: 1,
   pose: { lean: -2, step: 0.04, tilt: 2, arms: [[-1, [-0.06, 0.26], [-0.04, 0.5]], [1, [0.1, 0.24], [0.02, 0.48]]] },
-  texture: (cx, top, tw, T) => tweed(cx, top, tw, T),
+  texture: (cx, top, tw, T) => tweed(cx - tw / 2, top, tw, T, 'rgba(255,255,255,0.13)', 'rgba(20,25,10,0.18)'),
   detail: (cx, top, tw, T, W) => { line([[cx, top], [cx, top + T * 0.8]], 2.5, 'rgba(0,0,0,0.35)'); for (const y of [0.2, 0.38, 0.56]) circle(cx, top + T * y, W * 0.013, '#3b4430', 0.8);
     for (const s of [-1, 1]) { fillInk(() => { g.beginPath(); g.rect(cx + s * tw * 0.24 - W * 0.07, top + T * 0.2, W * 0.14, T * 0.18); }, '#56623f', 2); fillInk(() => { g.beginPath(); g.rect(cx + s * tw * 0.24 - W * 0.075, top + T * 0.18, W * 0.15, T * 0.07); }, '#4d5838', 2); }
     band(cx, top, tw, T, '#3a3226', 0.8, 0.1); fillInk(() => { g.beginPath(); g.rect(cx - W * 0.04, top + T * 0.8, W * 0.08, T * 0.1); }, '#c9a24a', 2); },
