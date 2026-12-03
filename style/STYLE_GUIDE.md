@@ -166,3 +166,4 @@ Proven with two casts of ten: `style/sheets/japan_cast.png` (`casts/japan.js`) a
 - Keep a cast sheet of the whole set and use the same preset in every shot.
 - `figure(cx, y0, W, o)` options: `o.skirt`, `o.prop`, `o.propBack`, `o.behind`, `o.over`, `o.hairBack`, `o.hairOver`. Shared drawing helpers are exported from `cast2d.js` (`ctx`, `ink`, `glossHair`, `formShade`, `ribbing`, `quilt`, …).
 - Gotcha: `prop` draws before the head. A tall prop (a parasol) must clear the hair, or tilt back over the shoulder.
+- Gotcha: `propBack` draws OVER the torso (use it for a strap or a sword crossing the body). A load carried behind the back (a doko basket, a backpack) goes in `behind`, which draws before the torso.
