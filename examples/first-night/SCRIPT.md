@@ -17,7 +17,7 @@ Format: ~55 s vertical, ElevenLabs narrator in one steady deadpan tone, burned-i
 - **B:** "On your first night somewhere new, one half of your brain is working the night shift."
 - **C:** "Scientists found out why hotel beds feel terrible, and it's not the bed."
 
-## Script (≈ 205 words ≈ 54 s at 3.8 words/s)
+## Script (192 words ≈ 50 s at 3.8 words/s, ~53 s with pauses on the beats)
 | # | Beat | Voice-over | Picture |
 |---|---|---|---|
 | 1 | Hook | The first night you sleep in a hotel, half of your brain refuses to go to sleep. | Dev in a hotel bed, eyes shut; X-ray: the right brain half snores, the left half sits up in a security cap. |
