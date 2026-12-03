@@ -1,5 +1,8 @@
 # CAST: how to build the characters (target look: `references/ref2/`)
 
+> **Superseded for character design by `style/STYLE_GUIDE.md` (2026-12-03, the house "ink-pill" cast).** Keep
+> using this file for acting, animation timing and costume ideas where the style guide is silent.
+
 This is the spec for the characters in `toon.ts` / `cast.ts` / `cardshade.ts`. It replaces the character rules in
 SKILL.md where they disagree. Measured from the user's uploaded reference (`references/ref2/REPORT.md`), compared
 against our Monday short (`references/ref2/sheets/ours_vs_ref.jpg`).

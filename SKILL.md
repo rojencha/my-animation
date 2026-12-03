@@ -15,7 +15,18 @@ The style reference is a channel studied privately (`references/`: STYLE_BIBLE.m
 - Never copy their scripts, characters or shots. Story, characters and voice are always OUR OWN.
 - Never say the channel's name in a voice-over or description.
 
-**Current style target (2026-11-25): the user's uploaded reference, studied frame by frame in `references/ref2/`.**
+**House character style (2026-12-03): `style/STYLE_GUIDE.md`, the user's own "ink-pill" cast. Read it and
+look at `style/sheets/STYLE_GUIDE.png` before designing ANY character. It wins over `CAST.md` and every older
+character number below.**
+- Draw characters with `style/tools/cast2d.js` (`figure`, `litCard`, the presets maya/dev/nani/leo, `FACES`):
+  - lollipop silhouette: head h/w 0.84 overlapping a 0.66 W pill torso;
+  - wedge brows, no nose, `cool` idle face;
+  - fabric texture + rounded shading + a cross element on every torso;
+  - one head signature per character;
+  - lit per shot (multiply ambient + overlay key + rim, never tone-mapped).
+- Stage shots with the four recipes in STYLE_GUIDE §8 and do the one-on-one still check (§9) before rendering.
+
+**Earlier style target (2026-11-25): the user's uploaded reference, studied frame by frame in `references/ref2/`.**
 - Read **`CAST.md`** (character construction, faces, costumes, acting) and **`SCENE.md`** (sets, light presets,
   grade, DOF, camera, transitions, effects) before step 4. Where they disagree with older numbers below, they win.
 - Biggest changes from the bridge/Monday look:
