@@ -12,7 +12,7 @@ const sideHair = (cx, hy, W, H, col, front = -0.34) => { cap(cx, hy, W, H, col, 
 
 // =====================================================================================
 export const SAM = {   // the traveller: bucket hat, neck pillow, backpack, camera on a strap
-  name: 'SAM', role: 'the traveller', cloth: '#e8a33a', tw: 0.66, torso: 0.98, legs: 1.02, expr: 'cool', dir: 1,
+  name: 'SAM', skin: 'brown', role: 'the traveller', cloth: '#e8a33a', tw: 0.66, torso: 0.98, legs: 1.02, expr: 'cool', dir: 1,
   pose: { lean: -3, step: 0.1, tilt: 4, arms: [[-1, [-0.14, 0.24], [-0.1, 0.48]], [1, [0.16, 0.2], [0.14, 0.42]]] },
   texture: (cx, top, tw, T) => ribbing(cx, top, tw, T, null, 9),
   detail: (cx, top, tw, T, W) => { g.beginPath(); g.moveTo(cx - tw * 0.2, top - 4); g.quadraticCurveTo(cx, top + T * 0.14, cx + tw * 0.2, top - 4); g.lineWidth = W * 0.03; g.strokeStyle = '#c9862a'; g.stroke(); },
@@ -33,7 +33,7 @@ export const SAM = {   // the traveller: bucket hat, neck pillow, backpack, came
 };
 
 export const MARCO = {   // the barista: white shirt, black waistcoat, bow tie, side-parted hair, an espresso
-  name: 'MARCO', role: 'barista', cloth: '#f4f1ea', tw: 0.66, torso: 1.0, legs: 1.0, expr: 'smug', dir: -1,
+  name: 'MARCO', skin: 'light', role: 'barista', cloth: '#f4f1ea', tw: 0.66, torso: 1.0, legs: 1.0, expr: 'smug', dir: -1,
   pose: { lean: 2, step: 0.04, tilt: -4, arms: [[-1, [-0.14, 0.2], [-0.2, 0.3]], [1, [0.1, 0.26], [0.06, 0.5]]] },
   texture: (cx, top, tw, T) => ribbing(cx, top, tw, T, null, 14),
   detail: (cx, top, tw, T, W) => waistcoat(cx, top, tw, T, W, '#24232b', 0.5),
@@ -47,7 +47,7 @@ export const MARCO = {   // the barista: white shirt, black waistcoat, bow tie, 
 };
 
 export const GIULIA = {   // a scooter rider: an open-face helmet with sunglasses, a denim jacket, a red scarf, gelato
-  name: 'GIULIA', role: 'scooter rider', cloth: '#3c6ea8', tw: 0.64, torso: 0.98, legs: 1.0, expr: 'laugh', blush: 1, dir: 1,
+  name: 'GIULIA', skin: 'warm', role: 'scooter rider', cloth: '#3c6ea8', tw: 0.64, torso: 0.98, legs: 1.0, expr: 'laugh', blush: 1, dir: 1,
   pose: { lean: -4, step: 0.12, tilt: 5, arms: [[-1, [-0.14, 0.24], [-0.08, 0.5]], [1, [0.16, 0.16], [0.18, 0.22]]] },
   texture: (cx, top, tw, T) => { ribbing(cx, top, tw, T, null, 6); g.fillStyle = 'rgba(255,255,255,0.06)'; for (let i = 0; i < 40; i++) g.fillRect(cx - tw / 2 + rnd() * tw, top + rnd() * T, 3, 3); },
   detail: (cx, top, tw, T, W) => { stitch([[cx - tw * 0.4, top + T * 0.32], [cx - tw * 0.12, top + T * 0.32]]); stitch([[cx + tw * 0.12, top + T * 0.32], [cx + tw * 0.4, top + T * 0.32]]); line([[cx, top + T * 0.1], [cx, top + T * 1.1]], 2.5, 'rgba(0,0,0,0.3)'); for (const y of [0.45, 0.65, 0.85]) circle(cx + W * 0.03, top + T * y, W * 0.014, '#c9a24a', 1); },
@@ -65,7 +65,7 @@ export const GIULIA = {   // a scooter rider: an open-face helmet with sunglasse
 };
 
 export const ROSA = {   // the trattoria nonna: grey curls, a dark dress, a white apron, a wooden spoon
-  name: 'ROSA', role: 'trattoria nonna', cloth: '#7d2a3a', tw: 0.68, torso: 0.98, legs: 0.9, expr: 'smug', dir: -1,
+  name: 'ROSA', skin: 'light', role: 'trattoria nonna', cloth: '#7d2a3a', tw: 0.68, torso: 0.98, legs: 0.9, expr: 'smug', dir: -1,
   pose: { lean: 3, step: 0.04, tilt: -4, arms: [[-1, [-0.16, 0.12], [-0.22, -0.04]], [1, [0.12, 0.26], [0.04, 0.46]]] },
   skirt: { col: '#7d2a3a', len: 0.62, flare: 0.1, pleats: 0, texture: (x, y, w, h) => { g.fillStyle = '#f7f3ea'; g.fillRect(x + w * 0.26, y, w * 0.48, h * 0.86); line([[x + w * 0.26, y], [x + w * 0.26, y + h * 0.86], [x + w * 0.74, y + h * 0.86], [x + w * 0.74, y]], 2.4); } },
   texture: (cx, top, tw, T) => scatter(cx - tw / 2, top, tw, T, (a, b) => { g.beginPath(); g.arc(a, b, 2.4, 0, TAU); g.fillStyle = 'rgba(255,255,255,0.35)'; g.fill(); }, 30),
@@ -76,7 +76,7 @@ export const ROSA = {   // the trattoria nonna: grey curls, a dark dress, a whit
 };
 
 export const LUCA = {   // the waiter: white shirt, black tie, a long black apron, a plate of spaghetti held high
-  name: 'LUCA', role: 'waiter', cloth: '#f4f1ea', tw: 0.64, torso: 1.0, legs: 1.02, expr: 'cool', dir: 1,
+  name: 'LUCA', skin: 'tan', role: 'waiter', cloth: '#f4f1ea', tw: 0.64, torso: 1.0, legs: 1.02, expr: 'cool', dir: 1,
   pose: { lean: -2, step: 0.14, tilt: 3, arms: [[-1, [-0.14, 0.26], [-0.04, 0.5]], [1, [0.2, 0.0], [0.22, -0.24]]] },
   skirt: { col: '#24232b', len: 0.62, flare: 0.04, pleats: 0 },
   texture: (cx, top, tw, T) => ribbing(cx, top, tw, T, null, 14),
@@ -90,21 +90,21 @@ export const LUCA = {   // the waiter: white shirt, black tie, a long black apro
 };
 
 export const LENA = {   // the sleep scientist: lab coat, glasses, a clipboard
-  name: 'DR. LENA', role: 'sleep scientist', cloth: '#f6f4f0', tw: 0.66, torso: 1.04, legs: 1.0, expr: 'cool', dir: -1,
+  name: 'DR. LENA', skin: 'deep', role: 'sleep scientist', cloth: '#f6f4f0', tw: 0.66, torso: 1.04, legs: 1.0, expr: 'cool', dir: -1,
   pose: { lean: 2, step: 0.05, tilt: -4, arms: [[-1, [-0.14, 0.22], [-0.04, 0.38]], [1, [0.1, 0.26], [0.06, 0.5]]] },
   skirt: { col: '#f6f4f0', len: 0.3, flare: 0.06, pleats: 0 },
   texture: (cx, top, tw, T) => ribbing(cx, top, tw, T, null, 16),
   detail: (cx, top, tw, T, W) => { g.fillStyle = '#3fae9e'; g.beginPath(); g.moveTo(cx - tw * 0.2, top - 4); g.lineTo(cx + tw * 0.2, top - 4); g.lineTo(cx, top + T * 0.34); g.closePath(); g.fill(); for (const s of [-1, 1]) line([[cx + s * tw * 0.2, top - 4], [cx + s * tw * 0.04, top + T * 0.5], [cx + s * tw * 0.04, top + T * 1.1]], 2.5, 'rgba(0,0,0,0.3)');
     fillInk(() => { g.beginPath(); g.rect(cx + tw * 0.14, top + T * 0.3, W * 0.12, T * 0.12); }, '#eceae4', 1.5); line([[cx + tw * 0.2, top + T * 0.26], [cx + tw * 0.2, top + T * 0.36]], 3, '#2f6fa8'); },
-  hair: (cx, hy, W, H) => cap(cx, hy, W, H, '#6b3e24', -0.32, 0.2),
-  hairBack: (cx, hy, W, H) => { g.beginPath(); g.ellipse(cx - W * 0.1, hy - H * 0.58, W * 0.16, H * 0.14, 0, 0, TAU); glossHair(cx, hy - H * 0.58, W * 0.32, H * 0.28, '#6b3e24'); g.beginPath(); g.ellipse(cx - W * 0.1, hy - H * 0.58, W * 0.16, H * 0.14, 0, 0, TAU); ink(W * 0.026); },
+  hair: (cx, hy, W, H) => cap(cx, hy, W, H, '#2a1a16', -0.32, 0.2),
+  hairBack: (cx, hy, W, H) => { g.beginPath(); g.ellipse(cx - W * 0.1, hy - H * 0.58, W * 0.16, H * 0.14, 0, 0, TAU); glossHair(cx, hy - H * 0.58, W * 0.32, H * 0.28, '#2a1a16'); g.beginPath(); g.ellipse(cx - W * 0.1, hy - H * 0.58, W * 0.16, H * 0.14, 0, 0, TAU); ink(W * 0.026); },
   glasses: (cx, hy, W, H) => { for (const s of [-1, 1]) { g.beginPath(); g.roundRect(cx + s * W * 0.15 - W * 0.1, hy - H * 0.04, W * 0.2, H * 0.17, 4); g.lineWidth = W * 0.016; g.strokeStyle = INK; g.stroke(); } line([[cx - W * 0.05, hy + H * 0.02], [cx + W * 0.05, hy + H * 0.02]], W * 0.014); },
   prop: (hands, W) => { const [x, y] = hands[-1]; fillInk(() => { g.beginPath(); g.roundRect(x - W * 0.1, y - W * 0.22, W * 0.2, W * 0.26, 3); }, '#c99a62', W * 0.014); fillInk(() => { g.beginPath(); g.rect(x - W * 0.08, y - W * 0.18, W * 0.16, W * 0.2); }, '#fbf8f0', 1); fillInk(() => { g.beginPath(); g.rect(x - W * 0.04, y - W * 0.24, W * 0.08, W * 0.04); }, '#aab2bf', 1);
     for (let i = 0; i < 4; i++) line([[x - W * 0.06, y - W * (0.14 - i * 0.04)], [x + W * 0.05, y - W * (0.14 - i * 0.04)]], 1.4, 'rgba(0,0,0,0.35)'); },
 };
 
 export const BEN = {   // the sleep-lab volunteer: striped pyjamas, an EEG cap with electrodes and wires
-  name: 'BEN', role: 'sleep-lab volunteer', cloth: '#9fc3e6', tw: 0.66, torso: 1.0, legs: 1.0, expr: 'sad', dir: 1,
+  name: 'BEN', skin: 'porcelain', role: 'sleep-lab volunteer', cloth: '#9fc3e6', tw: 0.66, torso: 1.0, legs: 1.0, expr: 'sad', dir: 1,
   pose: { lean: -2, step: 0.04, tilt: 4, arms: [[-1, [-0.12, 0.26], [-0.06, 0.5]], [1, [0.12, 0.26], [0.06, 0.5]]] },
   texture: (cx, top, tw, T) => stripes(cx, top, tw, T, '#f4f1ea', 7),
   detail: (cx, top, tw, T, W) => { line([[cx, top + T * 0.12], [cx, top + T * 1.1]], 2.5, 'rgba(0,0,0,0.3)'); for (const y of [0.3, 0.5, 0.7, 0.9]) circle(cx + W * 0.03, top + T * y, W * 0.015, '#f4f1ea', 1); g.fillStyle = '#2f5f9a'; g.fillRect(cx - tw * 0.3, top - 4, tw * 0.6, T * 0.06); },

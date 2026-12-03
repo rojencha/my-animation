@@ -29,7 +29,7 @@ const parting = (cx, hy, W, H, col = 'rgba(255,255,255,0.18)') => line([[cx, hy 
 
 // =====================================================================================
 export const BIKRAM = {   // daura-suruwal, a black istakot waistcoat, the dhaka topi, a namaste greeting
-  name: 'BIKRAM', role: 'daura-suruwal + dhaka topi', cloth: '#efe9dc', tw: 0.66, torso: 1.0, legs: 1.0, expr: 'cool', dir: 1,
+  name: 'BIKRAM', skin: 'brown', role: 'daura-suruwal + dhaka topi', cloth: '#efe9dc', tw: 0.66, torso: 1.0, legs: 1.0, expr: 'cool', dir: 1,
   pose: { lean: -2, step: 0.05, tilt: 3, arms: [[-1, [-0.12, 0.3], [0.28, 0.16]], [1, [0.12, 0.3], [-0.28, 0.16]]] },
   skirt: { col: '#efe9dc', len: 0.34, flare: 0.08, pleats: 0, hem: '#d9d0bc' },
   texture: (cx, top, tw, T) => ribbing(cx, top, tw, T, null, 12),
@@ -40,7 +40,7 @@ export const BIKRAM = {   // daura-suruwal, a black istakot waistcoat, the dhaka
 };
 
 export const SITA = {   // a red Teej sari with gold border, pote beads + tilhari, a patuka, a tika, a puja plate
-  name: 'SITA', role: 'Teej festival sari', cloth: '#c8202f', tw: 0.64, torso: 1.02, legs: 0.98, expr: 'neutral', blush: 1, dir: -1,
+  name: 'SITA', skin: 'warm', role: 'Teej festival sari', cloth: '#c8202f', tw: 0.64, torso: 1.02, legs: 0.98, expr: 'neutral', blush: 1, dir: -1,
   pose: { lean: 2, step: 0.04, tilt: -5, arms: [[-1, [-0.13, 0.22], [-0.22, 0.28]], [1, [0.1, 0.26], [0.07, 0.5]]] },
   skirt: { col: '#c8202f', len: 0.82, flare: 0.06, pleats: 3, hem: '#e8b04a', texture: (x, y, w, h) => scatter(x, y, w, h, (a, b) => { g.beginPath(); g.arc(a, b, 2, 0, TAU); g.fillStyle = '#f2c14a'; g.fill(); }, 40) },
   texture: (cx, top, tw, T) => scatter(cx - tw / 2, top, tw, T, (a, b) => { g.beginPath(); g.arc(a, b, 2, 0, TAU); g.fillStyle = '#f2c14a'; g.fill(); }, 26),
@@ -58,7 +58,7 @@ export const SITA = {   // a red Teej sari with gold border, pote beads + tilhar
 };
 
 export const PEMBA = {   // a Sherpa mountain guide: down jacket, rope coil, red beanie with glacier goggles, ice axe
-  name: 'PEMBA', role: 'Sherpa mountain guide', cloth: '#e8722a', tw: 0.72, torso: 1.0, legs: 0.98, expr: 'laugh', dir: 1,
+  name: 'PEMBA', skin: 'tan', role: 'Sherpa mountain guide', cloth: '#e8722a', tw: 0.72, torso: 1.0, legs: 0.98, expr: 'laugh', dir: 1,
   pose: { lean: -3, step: 0.12, tilt: 4, arms: [[-1, [-0.16, 0.2], [-0.2, 0.42]], [1, [0.14, 0.22], [0.16, 0.42]]] },
   texture: (cx, top, tw, T) => quilt(cx, top, tw, T),
   detail: (cx, top, tw, T, W) => { line([[cx, top], [cx, top + T * 1.1]], 3, '#2a2a33'); g.fillStyle = '#2a2a33'; g.fillRect(cx - tw * 0.3, top - 4, tw * 0.6, T * 0.08); },
@@ -70,7 +70,7 @@ export const PEMBA = {   // a Sherpa mountain guide: down jacket, rope coil, red
 };
 
 export const DOLMA = {   // a Sherpa woman: a dark chuba, a pink blouse, the striped pangden apron, coral + turquoise, wrapped braids
-  name: 'DOLMA', role: 'Sherpa · pangden apron', cloth: '#3a2f3f', tw: 0.66, torso: 1.02, legs: 0.98, expr: 'smug', blush: 1, dir: -1,
+  name: 'DOLMA', skin: 'warm', role: 'Sherpa · pangden apron', cloth: '#3a2f3f', tw: 0.66, torso: 1.02, legs: 0.98, expr: 'smug', blush: 1, dir: -1,
   pose: { lean: 3, step: 0.05, tilt: -4, arms: [[-1, [-0.14, 0.22], [-0.2, 0.36]], [1, [0.1, 0.26], [0.07, 0.5]]] },
   skirt: { col: '#3a2f3f', len: 0.8, flare: 0.08, pleats: 0, texture: (x, y, w, h) => { const cols = ['#c8283a', '#f2b43c', '#3fae9e', '#2f6fa8', '#e46a8a', '#f4efe6', '#7d55a6']; for (let i = 0; i < 16; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect(x + w * 0.22, y + i * h / 16, w * 0.56, h / 16 + 0.5); } line([[x + w * 0.22, y], [x + w * 0.22, y + h]], 2.5); line([[x + w * 0.78, y], [x + w * 0.78, y + h]], 2.5); } },
   texture: (cx, top, tw, T) => ribbing(cx, top, tw, T, null, 10),
@@ -86,7 +86,7 @@ export const DOLMA = {   // a Sherpa woman: a dark chuba, a pink blouse, the str
 };
 
 export const GANESH = {   // a Gurkha soldier: the slouch hat (Hat Terai) with crossed-khukuri badge, olive uniform, khukuri on the belt
-  name: 'GANESH', role: 'Gurkha soldier', cloth: '#5e6b45', tw: 0.68, torso: 1.0, legs: 1.02, expr: 'cool', dir: 1,
+  name: 'GANESH', skin: 'tan', role: 'Gurkha soldier', cloth: '#5e6b45', tw: 0.68, torso: 1.0, legs: 1.02, expr: 'cool', dir: 1,
   pose: { lean: -2, step: 0.04, tilt: 2, arms: [[-1, [-0.06, 0.26], [-0.04, 0.5]], [1, [0.1, 0.24], [0.02, 0.48]]] },
   texture: (cx, top, tw, T) => tweed(cx - tw / 2, top, tw, T, 'rgba(255,255,255,0.13)', 'rgba(20,25,10,0.18)'),
   detail: (cx, top, tw, T, W) => { line([[cx, top], [cx, top + T * 0.8]], 2.5, 'rgba(0,0,0,0.35)'); for (const y of [0.2, 0.38, 0.56]) circle(cx, top + T * y, W * 0.013, '#3b4430', 0.8);
@@ -104,7 +104,7 @@ export const GANESH = {   // a Gurkha soldier: the slouch hat (Hat Terai) with c
 };
 
 export const LAXMI = {   // a Newar woman in haku patasi: a black sari with a red border, a white patuka, a bun with a flower, juju dhau
-  name: 'LAXMI', role: 'Newar · haku patasi', cloth: '#1f1b22', tw: 0.64, torso: 1.02, legs: 0.98, expr: 'neutral', blush: 1, dir: 1,
+  name: 'LAXMI', skin: 'warm', role: 'Newar · haku patasi', cloth: '#1f1b22', tw: 0.64, torso: 1.02, legs: 0.98, expr: 'neutral', blush: 1, dir: 1,
   pose: { lean: -2, step: 0.03, tilt: 4, arms: [[-1, [-0.14, 0.22], [0.0, 0.36]], [1, [0.14, 0.22], [0.0, 0.36]]] },
   skirt: { col: '#1f1b22', len: 0.82, flare: 0.08, pleats: 4, hem: '#c8202f', texture: (x, y, w, h) => { g.fillStyle = '#c8202f'; g.fillRect(x + w * 0.62, y, w * 0.08, h); } },
   texture: (cx, top, tw, T) => ribbing(cx, top, tw, T, null, 14),
@@ -119,7 +119,7 @@ export const LAXMI = {   // a Newar woman in haku patasi: a black sari with a re
 };
 
 export const TENZIN = {   // a Buddhist monk: a maroon zen + shamthab, a yellow donka with blue piping, a shaved head, a hand prayer wheel
-  name: 'TENZIN', role: 'Buddhist monk', cloth: '#8c1f2b', tw: 0.66, torso: 1.04, legs: 0.98, expr: 'laugh', dir: -1,
+  name: 'TENZIN', skin: 'warm', role: 'Buddhist monk', cloth: '#8c1f2b', tw: 0.66, torso: 1.04, legs: 0.98, expr: 'laugh', dir: -1,
   pose: { lean: 2, step: 0.04, tilt: -4, arms: [[-1, [-0.1, 0.26], [-0.04, 0.5]], [1, [0.14, 0.2], [0.12, 0.36]]] },
   skirt: { col: '#7a1a26', len: 0.78, flare: 0.12, pleats: 5 },
   texture: (cx, top, tw, T) => ribbing(cx, top, tw, T, null, 12),
@@ -132,7 +132,7 @@ export const TENZIN = {   // a Buddhist monk: a maroon zen + shamthab, a yellow 
 };
 
 export const HARI = {   // a porter (bhariya): the doko basket carried by the namlo strap on the forehead, the T-shaped tokma rest stick
-  name: 'HARI', role: 'porter (doko + namlo)', cloth: '#5c7fa6', tw: 0.64, torso: 0.98, legs: 1.0, expr: 'cool', dir: 1,
+  name: 'HARI', skin: 'tan', role: 'porter (doko + namlo)', cloth: '#5c7fa6', tw: 0.64, torso: 0.98, legs: 1.0, expr: 'cool', dir: 1,
   pose: { lean: 8, step: 0.18, tilt: 3, arms: [[-1, [-0.14, 0.24], [-0.06, 0.48]], [1, [0.16, 0.16], [0.24, 0.3]]] },
   texture: (cx, top, tw, T) => ribbing(cx, top, tw, T, null, 8),
   detail: (cx, top, tw, T, W) => { line([[cx - tw * 0.2, top - 2], [cx, top + T * 0.22], [cx + tw * 0.2, top - 2]], 3, 'rgba(0,0,0,0.35)'); line([[cx, top + T * 0.22], [cx, top + T * 0.66]], 2.2, 'rgba(0,0,0,0.3)'); band(cx, top, tw, T, '#e9dcc0', 0.66, 0.1); },
@@ -145,7 +145,7 @@ export const HARI = {   // a porter (bhariya): the doko basket carried by the na
 };
 
 export const BISHAL = {   // a kid in a white daura and red istakot, the black Bhadgaunle topi, playing the madal drum
-  name: 'BISHAL', role: 'madal player (kid)', cloth: '#f4f1ea', tw: 0.62, torso: 0.86, legs: 0.86, expr: 'laugh', blush: 1, dir: -1,
+  name: 'BISHAL', skin: 'tan', role: 'madal player (kid)', cloth: '#f4f1ea', tw: 0.62, torso: 0.86, legs: 0.86, expr: 'laugh', blush: 1, dir: -1,
   pose: { lean: 5, step: 0.14, tilt: -6, arms: [[-1, [-0.15, 0.18], [-0.16, 0.4]], [1, [0.15, 0.18], [0.16, 0.4]]] },
   skirt: { col: '#f4f1ea', len: 0.22, flare: 0.06, pleats: 0 },
   texture: (cx, top, tw, T) => ribbing(cx, top, tw, T, null, 12),
@@ -160,7 +160,7 @@ export const BISHAL = {   // a kid in a white daura and red istakot, the black B
 };
 
 export const KAMALA = {   // a grandmother (hajurama) in a green sari and maroon shawl, a grey bun, a plate of momo
-  name: 'KAMALA', role: 'grandma · momo', cloth: '#2f6a44', tw: 0.66, torso: 0.98, legs: 0.92, expr: 'smug', dir: 1,
+  name: 'KAMALA', skin: 'warm', role: 'grandma · momo', cloth: '#2f6a44', tw: 0.66, torso: 0.98, legs: 0.92, expr: 'smug', dir: 1,
   pose: { lean: -3, step: 0.04, tilt: 4, arms: [[-1, [-0.16, 0.2], [-0.02, 0.34]], [1, [0.18, 0.2], [0.06, 0.34]]] },
   skirt: { col: '#2f6a44', len: 0.74, flare: 0.08, pleats: 3, hem: '#e8b04a' },
   texture: (cx, top, tw, T) => scatter(cx - tw / 2, top, tw, T, (a, b) => { g.beginPath(); g.arc(a, b, 2.2, 0, TAU); g.fillStyle = 'rgba(232,176,74,0.7)'; g.fill(); }, 24),
@@ -177,4 +177,5 @@ export const KAMALA = {   // a grandmother (hajurama) in a green sari and maroon
     fillInk(() => { g.beginPath(); g.ellipse(x + W * 0.17, y - W * 0.03, W * 0.045, W * 0.025, 0, 0, TAU); }, '#d8433c', 1.5); },
 };
 
+export const TITLE = 'NEPAL TRADITION CAST';
 export const NEPAL = [BIKRAM, SITA, PEMBA, DOLMA, GANESH, LAXMI, TENZIN, HARI, BISHAL, KAMALA];

@@ -28,7 +28,7 @@ Lit shots also need `three`: `npm i three`, or run from a project that has it, o
 
 ## Workflow
 1. **Cast list from the script.** One line per character: role, age (a kid gets shorter legs and torso), personality (the idle face),
-   their **signature** (one head item that changes the silhouette), the outfit, at most one prop, and 2–4 colours.
+   their **signature** (one head item that changes the silhouette), a **skin tone**, the outfit, at most one prop, and 2–4 colours.
 2. **Research the outfit** when it comes from a real culture, job or era.
    - Get the construction right: kimono collars cross left over right; a daura has tie strings; a doko basket hangs from a namlo strap across the forehead.
    - Faces stay the house face for everyone. **Never caricature ethnic features**: identity comes from the clothes, hair, headwear and props.
@@ -67,6 +67,7 @@ useCtx(ctx);                                    // any CanvasRenderingContext2D
 figure(cx, soleY, W, { ...JAPAN[1], expr: 'laugh', pose: { lean: 6, step: 0.15, tilt: -4 } });   // W = head width in px
 ```
 Expressions: `cool` (the default), `neutral`, `smug`, `shock`, `angry`, `sad`, `laugh`.
+Skin: `skin: 'porcelain' | 'light' | 'warm' | 'tan' | 'brown' | 'deep'` (or a hex). Mix tones in every cast (STYLE_GUIDE §5).
 
 ## Rules
 - These characters, casts and outfits are the user's own. Never copy another channel's characters, costumes or shots, never name the

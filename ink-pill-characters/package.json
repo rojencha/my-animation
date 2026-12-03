@@ -1,6 +1,6 @@
 {
   "name": "ink-pill-characters",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "INK-PILL CAST: house 2D character style, drawing library, themed casts and render tools",
   "scripts": {

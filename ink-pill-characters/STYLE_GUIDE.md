@@ -13,7 +13,7 @@ costumes or scenes, never name the reference channel, and never ship reference f
 | Part | Spec |
 |---|---|
 | Head | broad oval, **h/w 0.84**, 4 % narrower at the chin (`eggPath`). Never a circle, never taller than wide. |
-| Head fill | `#f6f2ec` near-white + radial shading: lit top-left (white 0.7), shadow at the lower-right rim (`rgba(100,80,105,.42)`). |
+| Head fill | skin tone (see §5) + radial shading: lit top-left (white 0.7 on porcelain, softer on deeper tones), shadow at the lower-right rim (`rgba(100,80,105,.42)`). |
 | Head over body | the head **overlaps the torso top by 0.12 W**. No neck, ever. |
 | Torso | a **pill** (rounded rect, top radius 0.42 tw, bottom 0.5 tw), **0.62–0.72 W wide**, 0.9–1.12 W tall. Never a bean wider than ~0.75 W. |
 | Silhouette | a **lollipop**: the head is clearly wider than the body. |
@@ -72,7 +72,22 @@ One strong signature beats many small details. It goes on the head:
   - the house ink and skin.
 
 ## 5. Palette
-- Ink `#1b1517`; skin `#f6f2ec`.
+- Ink `#1b1517`.
+- **Skin tones** (`o.skin`, from `SKINS` in `cast2d.js`; the face, ink and construction never change with them):
+
+  | name | hex | |
+  |---|---|---|
+  | `porcelain` | `#f6f2ec` | the house default (also right for maiko white make-up) |
+  | `light` | `#f4e2cf` | |
+  | `warm` | `#ecc9a6` | |
+  | `tan` | `#d8a77c` | |
+  | `brown` | `#b07a52` | |
+  | `deep` | `#7a4d33` | |
+
+  - Mix tones within every cast, and never tie a tone to a role (a villain, a servant, a poor person).
+  - On `brown` and `deep`, keep the hair darker than the skin so the hairline still reads.
+  - The blush switches to a deeper rose on darker tones automatically.
+  - A bare body part drawn as cloth (the sumo torso) uses the same hex as the skin.
 - Cloth: mid-saturated, never neon. Examples:
   - teal `#3fae9e`,
   - brown `#9a6440`,

@@ -22,7 +22,7 @@ const waves = (x0, y0, w, h, col, r = 12) => { g.strokeStyle = col; g.lineWidth 
 
 // =====================================================================================
 export const KENJI = {   // samurai: shaved-pate topknot, winged kamishimo over a kimono, hakama, katana
-  name: 'KENJI', role: 'samurai', cloth: '#d9d2c2', tw: 0.66, torso: 1.0, legs: 1.0, expr: 'smug', dir: 1,
+  name: 'KENJI', skin: 'warm', role: 'samurai', cloth: '#d9d2c2', tw: 0.66, torso: 1.0, legs: 1.0, expr: 'smug', dir: 1,
   pose: { lean: -2, step: 0.06, tilt: 3, arms: [[-1, [-0.16, 0.24], [-0.06, 0.5]], [1, [0.14, 0.26], [0.1, 0.52]]] },
   skirt: { col: '#2e3d63', len: 0.62, flare: 0.16, pleats: 5, texture: (x, y, w, h) => { g.strokeStyle = 'rgba(255,255,255,0.06)'; g.lineWidth = 2; for (let i = 0; i < w; i += 6) { g.beginPath(); g.moveTo(x + i, y); g.lineTo(x + i, y + h); g.stroke(); } } },
   texture: (cx, top, tw, T) => ribbing(cx, top, tw, T, null, 8),
@@ -52,7 +52,7 @@ export const KENJI = {   // samurai: shaved-pate topknot, winged kamishimo over 
 };
 
 export const HANA = {   // maiko: a tall black shimada with kanzashi, a red sakura kimono, a gold obi, a paper parasol
-  name: 'HANA', role: 'maiko (apprentice geiko)', cloth: '#c7323a', tw: 0.64, torso: 1.05, legs: 0.98, expr: 'neutral', blush: 1, dir: -1,
+  name: 'HANA', skin: 'porcelain', role: 'maiko (apprentice geiko)', cloth: '#c7323a', tw: 0.64, torso: 1.05, legs: 0.98, expr: 'neutral', blush: 1, dir: -1,
   pose: { lean: 2, step: 0.03, tilt: -5, arms: [[-1, [-0.12, 0.24], [0.02, 0.36]], [1, [0.14, 0.22], [0.06, 0.4]]] },
   skirt: { col: '#c7323a', len: 0.82, flare: 0.04, pleats: 0, hem: '#7a1d27', texture: (x, y, w, h) => scatter(x, y, w, h, (a, b) => sakura(a, b, 9, '#ffd6dc'), 18) },
   texture: (cx, top, tw, T) => scatter(cx - tw / 2, top, tw, T, (a, b) => sakura(a, b, 9, '#ffd6dc'), 14),
@@ -78,7 +78,7 @@ export const HANA = {   // maiko: a tall black shimada with kanzashi, a red saku
 };
 
 export const TARO = {   // sumo: a broad body, a mawashi with sagari, the ginkgo-leaf oicho-mage
-  name: 'TARO', role: 'sumo wrestler', cloth: '#f1dfd0', tw: 0.98, torso: 1.0, legs: 0.72, expr: 'angry', dir: 1,
+  name: 'TARO', skin: 'tan', role: 'sumo wrestler', cloth: '#d8a77c', tw: 0.98, torso: 1.0, legs: 0.72, expr: 'angry', dir: 1,
   pose: { lean: 0, step: 0.0, tilt: 0, arms: [[-1, [-0.25, 0.12], [-0.36, 0.42]], [1, [0.25, 0.12], [0.36, 0.42]]] },
   detail: (cx, top, tw, T, W) => {
     g.beginPath(); g.ellipse(cx, top + T * 0.66, tw * 0.42, T * 0.26, 0, 0, TAU); g.fillStyle = 'rgba(255,255,255,0.22)'; g.fill();   // the belly
@@ -95,7 +95,7 @@ export const TARO = {   // sumo: a broad body, a mawashi with sagari, the ginkgo
 };
 
 export const KAGE = {   // ninja (shinobi): a hood and mask with an eye slot, charcoal clothes, a sword on the back, shuriken
-  name: 'KAGE', role: 'ninja', cloth: '#2c2f3a', tw: 0.62, torso: 0.98, legs: 1.05, expr: 'angry', dir: -1,
+  name: 'KAGE', skin: 'light', role: 'ninja', cloth: '#2c2f3a', tw: 0.62, torso: 0.98, legs: 1.05, expr: 'angry', dir: -1,
   pose: { lean: 8, step: 0.22, tilt: -6, arms: [[-1, [-0.24, 0.0], [-0.36, 0.12]], [1, [0.12, 0.3], [0.02, 0.52]]] },
   texture: (cx, top, tw, T) => quilt(cx, top, tw, T),
   detail: (cx, top, tw, T, W) => { yCollar(cx, top, tw, T, W, '#3d4252', 'rgba(255,255,255,0.15)'); obi(cx, top, tw, T, W, '#5a2a30', null, 0.6, 0.12); },
@@ -110,7 +110,7 @@ export const KAGE = {   // ninja (shinobi): a hood and mask with an eye slot, ch
 KAGE.hat = (cx, hy, W, H) => { g.save(); eggPath(cx, hy, W, H); g.clip(); g.beginPath(); g.rect(cx - W, hy + H * 0.16, 2 * W, H); g.fillStyle = '#2c2f3a'; g.fill(); quilt(cx, hy + H * 0.16, W * 1.2, H); g.restore(); line([[cx - W * 0.4, hy + H * 0.16], [cx + W * 0.4, hy + H * 0.16]], W * 0.02); eggPath(cx, hy, W, H); ink(W * 0.034); };
 
 export const JIRO = {   // sushi chef (itamae): white coat with a crossed collar, navy apron, hachimaki, a sushi board
-  name: 'JIRO', role: 'sushi chef', cloth: '#f4f1ea', tw: 0.7, torso: 1.02, legs: 1.0, expr: 'laugh', dir: 1,
+  name: 'JIRO', skin: 'warm', role: 'sushi chef', cloth: '#f4f1ea', tw: 0.7, torso: 1.02, legs: 1.0, expr: 'laugh', dir: 1,
   pose: { lean: -3, step: 0.05, tilt: 4, arms: [[-1, [-0.16, 0.2], [-0.02, 0.36]], [1, [0.18, 0.2], [0.06, 0.36]]] },
   texture: (cx, top, tw, T) => ribbing(cx, top, tw, T, null, 14),
   detail: (cx, top, tw, T, W) => { yCollar(cx, top, tw, T, W, '#e6e1d4', 'rgba(0,0,0,0.3)'); g.fillStyle = '#26304e'; g.fillRect(cx - tw, top + T * 0.66, 2 * tw, T * 0.5); line([[cx - tw, top + T * 0.66], [cx + tw, top + T * 0.66]], 4, '#f4efe6'); },
@@ -122,7 +122,7 @@ export const JIRO = {   // sushi chef (itamae): white coat with a crossed collar
 };
 
 export const SORA = {   // festival kid: an indigo happi coat with a wave collar, a red hachimaki, an uchiwa fan
-  name: 'SORA', role: 'festival kid', cloth: '#2f4f8f', tw: 0.62, torso: 0.86, legs: 0.86, expr: 'laugh', dir: -1, blush: 1,
+  name: 'SORA', skin: 'light', role: 'festival kid', cloth: '#2f4f8f', tw: 0.62, torso: 0.86, legs: 0.86, expr: 'laugh', dir: -1, blush: 1,
   pose: { lean: 6, step: 0.16, tilt: -6, arms: [[-1, [-0.2, 0.0], [-0.28, -0.26]], [1, [0.14, 0.26], [0.18, 0.48]]] },
   texture: (cx, top, tw, T) => waves(cx - tw / 2, top + T * 0.5, tw, T * 0.6, 'rgba(255,255,255,0.35)', 10),
   detail: (cx, top, tw, T, W) => { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(cx + s * tw * 0.26, top - 4); g.lineTo(cx + s * tw * 0.12, top + T * 1.1); g.lineWidth = W * 0.07; g.strokeStyle = '#c7323a'; g.stroke(); } obi(cx, top, tw, T, W, '#f4efe6', '#c7323a', 0.6, 0.1); },
@@ -132,7 +132,7 @@ export const SORA = {   // festival kid: an indigo happi coat with a wave collar
 };
 
 export const KAISHIN = {   // Zen monk: a shaved head, a black koromo robe, an ochre patchwork kesa, juzu beads
-  name: 'KAISHIN', role: 'Zen monk', cloth: '#26252b', tw: 0.66, torso: 1.05, legs: 0.98, expr: 'cool', dir: 1,
+  name: 'KAISHIN', skin: 'warm', role: 'Zen monk', cloth: '#26252b', tw: 0.66, torso: 1.05, legs: 0.98, expr: 'cool', dir: 1,
   pose: { lean: 0, step: 0.02, tilt: 2, arms: [[-1, [-0.12, 0.24], [0.02, 0.42]], [1, [0.12, 0.24], [0.0, 0.44]]] },
   skirt: { col: '#26252b', len: 0.78, flare: 0.1, pleats: 4 },
   texture: (cx, top, tw, T) => ribbing(cx, top, tw, T, null, 12),
@@ -145,7 +145,7 @@ export const KAISHIN = {   // Zen monk: a shaved head, a black koromo robe, an o
 };
 
 export const AOI = {   // shrine maiden (miko): white kosode, red hakama, long hair tied with white paper, kagura bells
-  name: 'AOI', role: 'shrine maiden (miko)', cloth: '#f6f3ee', tw: 0.64, torso: 1.0, legs: 0.98, expr: 'neutral', dir: -1, blush: 1,
+  name: 'AOI', skin: 'light', role: 'shrine maiden (miko)', cloth: '#f6f3ee', tw: 0.64, torso: 1.0, legs: 0.98, expr: 'neutral', dir: -1, blush: 1,
   pose: { lean: 2, step: 0.04, tilt: -4, arms: [[-1, [-0.16, 0.12], [-0.22, -0.02]], [1, [0.12, 0.28], [0.12, 0.54]]] },
   skirt: { col: '#c8283a', len: 0.72, flare: 0.14, pleats: 6 },
   texture: (cx, top, tw, T) => ribbing(cx, top, tw, T, null, 16),
@@ -158,7 +158,7 @@ export const AOI = {   // shrine maiden (miko): white kosode, red hakama, long h
 };
 
 export const GONBEI = {   // rice farmer: a sugegasa cone hat, a mino straw cape, indigo work clothes, a hoe
-  name: 'GONBEI', role: 'rice farmer', cloth: '#3a5a8a', tw: 0.66, torso: 0.98, legs: 1.0, expr: 'smug', dir: 1,
+  name: 'GONBEI', skin: 'tan', role: 'rice farmer', cloth: '#3a5a8a', tw: 0.66, torso: 0.98, legs: 1.0, expr: 'smug', dir: 1,
   pose: { lean: -4, step: 0.1, tilt: 3, arms: [[-1, [-0.14, 0.2], [-0.04, 0.32]], [1, [0.16, 0.26], [0.2, 0.5]]] },
   texture: (cx, top, tw, T) => { ribbing(cx, top, tw, T, null, 7); g.fillStyle = 'rgba(255,255,255,0.06)'; for (let i = 0; i < 30; i++) g.fillRect(cx - tw / 2 + rnd() * tw, top + rnd() * T, 4, 4); },
   detail: (cx, top, tw, T, W) => yCollar(cx, top, tw, T, W, '#2a3e60', 'rgba(255,255,255,0.15)'),
@@ -178,7 +178,7 @@ export const GONBEI = {   // rice farmer: a sugegasa cone hat, a mino straw cape
 };
 
 export const RIKYO = {   // tea master: a grey topknot, a short beard, an olive haori with crests, a tea bowl
-  name: 'RIKYO', role: 'tea master', cloth: '#8a8a5a', tw: 0.7, torso: 1.05, legs: 0.95, expr: 'cool', dir: -1,
+  name: 'RIKYO', skin: 'light', role: 'tea master', cloth: '#8a8a5a', tw: 0.7, torso: 1.05, legs: 0.95, expr: 'cool', dir: -1,
   pose: { lean: 3, step: 0.03, tilt: -3, arms: [[-1, [-0.14, 0.22], [-0.04, 0.38]], [1, [0.14, 0.22], [0.04, 0.38]]] },
   skirt: { col: '#6a6670', len: 0.6, flare: 0.14, pleats: 5 },
   texture: (cx, top, tw, T) => ribbing(cx, top, tw, T, null, 6),
@@ -192,4 +192,5 @@ export const RIKYO = {   // tea master: a grey topknot, a short beard, an olive 
     fillInk(() => { g.beginPath(); g.ellipse(x, y - W * 0.1, W * 0.13, W * 0.03, 0, 0, TAU); }, '#7fae4a', W * 0.012); },
 };
 
+export const TITLE = 'JAPAN TRADITION CAST';
 export const JAPAN = [KENJI, HANA, TARO, KAGE, JIRO, SORA, KAISHIN, AOI, GONBEI, RIKYO];

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.0 (2026-12-03): skin tones
+- **Skin tones:** `o.skin` with six tones (`SKINS` in `cast2d.js`: porcelain, light, warm, tan, brown, deep). The highlight and blush adapt to the tone.
+- **Casts:** every cast (house, Japan, Nepal and First Night) now mixes tones. STYLE_GUIDE §5 has the rules.
+- **First Night cast** (`casts/italy.js`): Sam the traveller, four Rome locals and the sleep-lab pair.
+- **Fix:** Ganesh's tweed texture now uses the right colours.
+
 ## 2.0.0 (2026-12-03): standalone skill
 - INK-PILL CAST is now its own skill and the only character spec. The older gumdrop-head character guideline is removed.
 - Includes:

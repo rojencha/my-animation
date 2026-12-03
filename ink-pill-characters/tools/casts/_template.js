@@ -11,6 +11,7 @@ const ONE = {
   name: 'NAME', role: 'what they are', cloth: '#3fae9e',          // torso colour
   tw: 0.66, torso: 1.0, legs: 1.0,                                  // body: width 0.62-0.98 W, torso and leg length in W
   expr: 'cool', dir: 1, blush: 0,                                   // face from FACES, facing +1 right / -1 left
+  skin: 'warm',                                                     // porcelain (house) / light / warm / tan / brown / deep, or a hex
   pose: { lean: -3, step: 0.06, tilt: 4, arms: [[-1, [-0.14, 0.24], [-0.06, 0.5]], [1, [0.14, 0.22], [0.1, 0.48]]] },  // [side, elbow, hand] offsets in W
   // skirt: { col: '#2e3d63', len: 0.6, flare: 0.14, pleats: 5, hem: '#e8b04a', texture: (x, y, w, h) => {} },   // robe / hakama / sari
   texture: (cx, top, tw, T) => ribbing(cx, top, tw, T, null, 10),  // fabric, clipped to the torso

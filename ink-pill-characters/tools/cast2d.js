@@ -5,7 +5,7 @@
 //   litCard(preset, opts)            -> a 600x900 canvas, the character drawn and lit for a shot (STYLE_GUIDE §8)
 //   FACES                            -> the expression library (neutral, cool, smug, shock, angry, sad, laugh)
 // Presets carry: cloth, tw, torso, legs, dir, expr, pose{lean, step, tilt, arms}, texture, detail, over,
-// hair, hairBack, hairOver, hat, glasses, blush, faceDy.
+// hair, hairBack, hairOver, hat, glasses, blush, faceDy, skin (a SKINS name or a hex).
 
 let g; export const useCtx = (c) => { g = c; };
 const INK = '#1b1517', TAU = Math.PI * 2;
@@ -84,7 +84,7 @@ const FACES = {
 };
 const face = (cx, cy, w, h, expr, opt = {}) => {
   const F = FACES[expr], ex = w * 0.15, ey = cy + h * 0.05, er = w * 0.062;
-  if (F.blush ?? opt.blush) for (const s of [-1, 1]) { const gr = g.createRadialGradient(cx + s * w * 0.27, ey + h * 0.16, 2, cx + s * w * 0.27, ey + h * 0.16, w * 0.11); gr.addColorStop(0, 'rgba(255,120,140,0.45)'); gr.addColorStop(1, 'rgba(255,120,140,0)'); g.fillStyle = gr; g.fillRect(cx - w, cy - h, 2 * w, 2 * h); }
+  if (F.blush ?? opt.blush) for (const s of [-1, 1]) { const gr = g.createRadialGradient(cx + s * w * 0.27, ey + h * 0.16, 2, cx + s * w * 0.27, ey + h * 0.16, w * 0.11); gr.addColorStop(0, `rgba(${lum(skinHex(opt.skin)) < 0.55 ? '200,70,80,0.38' : '255,120,140,0.45'})`); gr.addColorStop(1, 'rgba(255,120,140,0)'); g.fillStyle = gr; g.fillRect(cx - w, cy - h, 2 * w, 2 * h); }
   for (const s of [-1, 1]) {
     const x = cx + s * ex;
     if (F.eye === 'dot') { g.beginPath(); g.ellipse(x, ey + (F.sad ? h * 0.02 : 0), er * 0.9, er * 1.2, 0, 0, TAU); g.fillStyle = INK; g.fill(); g.beginPath(); g.arc(x - er * 0.3, ey - er * 0.45, er * 0.28, 0, TAU); g.fillStyle = '#fff'; g.fill(); }
@@ -114,11 +114,16 @@ const face = (cx, cy, w, h, expr, opt = {}) => {
 
 // ---------- head with shading ----------
 const SKIN = '#f6f2ec';
-const headFill = (cx, cy, w, h) => {
-  eggPath(cx, cy, w, h); g.fillStyle = SKIN; g.fill();
+/** skin tones: the house near-white plus five gentle variants. Only the fill changes; the face, ink and construction never do. */
+const SKINS = { porcelain: '#f6f2ec', light: '#f4e2cf', warm: '#ecc9a6', tan: '#d8a77c', brown: '#b07a52', deep: '#7a4d33' };
+const skinHex = (k) => SKINS[k] || (typeof k === 'string' && k.startsWith('#') ? k : SKIN);
+const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+const headFill = (cx, cy, w, h, skin) => {
+  const col = skinHex(skin), L = lum(col), hi = 0.25 + 0.45 * Math.max(0, (L - 0.3) / 0.65);   // a softer highlight on deeper tones
+  eggPath(cx, cy, w, h); g.fillStyle = col; g.fill();
   g.save(); eggPath(cx, cy, w, h); g.clip();
   const gr = g.createRadialGradient(cx - w * 0.18, cy - h * 0.22, w * 0.1, cx - w * 0.05, cy - h * 0.05, w * 0.68);
-  gr.addColorStop(0, 'rgba(255,255,255,0.7)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(0.8, 'rgba(120,100,120,0.18)'); gr.addColorStop(1, 'rgba(100,80,105,0.42)');
+  gr.addColorStop(0, `rgba(255,255,255,${hi.toFixed(2)})`); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(0.8, 'rgba(120,100,120,0.18)'); gr.addColorStop(1, 'rgba(100,80,105,0.42)');
   g.fillStyle = gr; g.fillRect(cx - w, cy - h, 2 * w, 2 * h); g.restore();
 };
 
@@ -184,7 +189,7 @@ const figure = (cx, y0, W, o) => {
   const hy = top + W * 0.12 - H / 2;
   g.save(); g.translate(cx, hy); g.rotate((P.tilt ?? -3) * Math.PI / 180 * dir); g.translate(-cx, -hy);
   o.hairBack && o.hairBack(cx, hy, W, H);
-  headFill(cx, hy, W, H);
+  headFill(cx, hy, W, H, o.skin);
   if (o.hair) { g.save(); eggPath(cx, hy, W, H); g.clip(); o.hair(cx, hy, W, H); g.restore(); }
   outlineHeavy(() => eggPath(cx, hy, W, H), W, 0.034);
   o.hairOver && o.hairOver(cx, hy, W, H);
@@ -196,7 +201,7 @@ const figure = (cx, y0, W, o) => {
 
 // ---------- the cast (original) ----------
 const MAYA_HAIR = '#2d1d17';
-const maya = {
+const maya = { skin: 'warm',
   cloth: '#3fae9e', tw: 0.66, torso: 1.0, legs: 1.05, expr: 'cool', pose: { lean: 5, step: 0.16, arms: [[-1, [-0.12, 0.3], [-0.2, 0.58]], [1, [0.1, 0.34], [0.03, 0.56]]] }, shoe: '#f4f1ea', blush: 1,
   texture: (cx, top, tw, T) => ribbing(cx, top, tw, T, null, 11),
   behind: (cx, top, tw, T, W) => { g.beginPath(); g.ellipse(cx, top + 4, tw * 0.42, T * 0.13, 0, 0, TAU); g.fillStyle = '#2b8577'; g.fill(); ink(W * 0.035); },
@@ -225,7 +230,7 @@ const maya = {
   },
   hat: (cx, hy, W, H) => { g.save(); g.translate(cx + W * 0.25, hy - H * 0.33); g.rotate(-0.5); g.beginPath(); g.roundRect(-W * 0.12, -W * 0.03, W * 0.24, W * 0.06, W * 0.03); const gr = g.createLinearGradient(0, -W * 0.03, 0, W * 0.03); gr.addColorStop(0, '#ffd56a'); gr.addColorStop(1, '#d9952a'); g.fillStyle = gr; g.fill(); ink(W * 0.022); g.beginPath(); g.moveTo(-W * 0.08, -W * 0.012); g.lineTo(W * 0.07, -W * 0.012); g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 2; g.stroke(); g.restore(); },
 };
-const dev = {
+const dev = { skin: 'brown',
   cloth: '#9a6440', tw: 0.72, torso: 1.05, legs: 1.05, pose: { lean: -3, step: 0.04, tilt: 4, arms: [[-1, [-0.14, 0.26], [-0.04, 0.5]], [1, [0.14, 0.26], [0.04, 0.5]]] }, shoe: '#4a2f22',
   texture: (cx, top, tw, T) => cable(cx, top, tw, T),
   detail: (cx, top, tw, T, W) => {
@@ -246,7 +251,7 @@ const dev = {
   },
   expr: 'smug',
 };
-const nani = {
+const nani = { skin: 'porcelain',
   cloth: '#7d55a6', tw: 0.72, torso: 1.12, legs: 0.92, pose: { lean: 2, step: 0.03, arms: [[-1, [-0.16, 0.18], [-0.3, 0.02]], [1, [0.12, 0.3], [0.18, 0.58]]] }, shoe: '#3a2a3a', blush: 1,
   texture: (cx, top, tw, T) => { quilt(cx, top, tw, T); g.fillStyle = '#e8b04a'; g.fillRect(cx - tw, top + T * 0.66, 2 * tw, T * 0.09); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(cx - tw, top + T * 0.75, 2 * tw, 3); },
   detail: (cx, top, tw, T, W) => { g.beginPath(); g.moveTo(cx - tw * 0.5, top + T * 0.15); g.quadraticCurveTo(cx, top + T * 0.55, cx + tw * 0.5, top + T * 0.15); g.lineTo(cx + tw * 0.5, top - 5); g.lineTo(cx - tw * 0.5, top - 5); g.closePath(); g.fillStyle = '#e8b04a'; g.fill(); g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 3; g.stroke(); for (let x = -tw * 0.4; x < tw * 0.45; x += 14) { g.beginPath(); g.arc(cx + x, top + T * 0.14 + 0.35 * T * (1 - (x / (tw * 0.5)) ** 2) * 0.55, 3.5, 0, TAU); g.fillStyle = '#b0462e'; g.fill(); } },
@@ -256,7 +261,7 @@ const nani = {
   glasses: (cx, hy, W, H) => { for (const s of [-1, 1]) { g.beginPath(); g.arc(cx + s * W * 0.17, hy + H * 0.02, W * 0.1, 0, TAU); g.fillStyle = 'rgba(200,230,255,0.18)'; g.fill(); ink(W * 0.018); } g.beginPath(); g.moveTo(cx - W * 0.07, hy); g.quadraticCurveTo(cx, hy - H * 0.03, cx + W * 0.07, hy); ink(W * 0.016); },
   expr: 'laugh', faceDy: 0.02,
 };
-const leo = {
+const leo = { skin: 'light',
   cloth: '#e5473b', tw: 0.64, torso: 0.9, legs: 0.92, dir: -1, pose: { lean: 6, step: 0.12, tilt: 6, arms: [[-1, [-0.2, 0.0], [-0.3, -0.22]], [1, [0.2, 0.0], [0.3, -0.22]]] }, shoe: '#2f6fd1',
   texture: (cx, top, tw, T) => stripes(cx, top, tw, T, '#f6efe4', 5),
   detail: (cx, top, tw, T, W) => { g.beginPath(); g.arc(cx, top + T * 0.55, W * 0.11, 0, TAU); g.fillStyle = '#ffd34a'; g.fill(); g.strokeStyle = INK; g.lineWidth = 3; g.stroke(); g.fillStyle = INK; g.font = `900 ${W * 0.13}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('★', cx, top + T * 0.56); },
@@ -273,7 +278,7 @@ const leo = {
 export { figure, maya, dev, nani, leo, FACES, face, INK };
 // building blocks for new casts (style/tools/casts/*.js)
 export const ctx = () => g;
-export { TAU, rnd, rgba, shadeHex, eggPath, ink, formShade, ribbing, cable, quilt, stripes, tweed, stitch, glossHair, capsule, limb, outlineHeavy, headFill };
+export { SKINS, skinHex, TAU, rnd, rgba, shadeHex, eggPath, ink, formShade, ribbing, cable, quilt, stripes, tweed, stitch, glossHair, capsule, limb, outlineHeavy, headFill };
 
 /** a character drawn + lit for a 3D shot: ambient multiply, an overlay key from one side, a thin far-edge rim.
  *  Overlay (never screen) keeps the ink black and the whites white. Returns a 600x900 canvas, soles at y=880. */
