@@ -1,6 +1,6 @@
 ---
 name: cartoon-3d-short
-description: Make a ~55-70 s vertical cartoon story short in the "2D characters in a colourful 3D world" style (flat bean-head cartoon cards with ink outlines, painted 3D town/world with black ink lines, saturated sky, depth-of-field backgrounds, gliding cameras, voice narration, synthesized SFX + march-style music), rendered with three.js inside Remotion. Proven on "The Bridge That Fell for a Song" (2026-10-31). Use when the user asks for another video "like the bridge video", "like the soldiers/bridge short", "in that cartoon 3D style", a history/science story short with cartoon characters in 3D, or says "use the cartoon short skill".
+description: Make a ~50-70 s vertical cartoon story short ("2D ink-pill characters in a colourful 3D world": hand-inked 2D character cards, painted 3D sets, depth of field, fast gliding cameras, narration, burned-in captions, synthesized SFX + music), rendered with three.js inside Remotion, and design premium characters in the house INK-PILL CAST style (style/STYLE_GUIDE.md), including whole themed casts of 10+ characters with matching outfits (proven: Japan and Nepal tradition casts). Use when the user asks for a cartoon story short, a video "like the bridge video" or "in that cartoon 3D style", a history/science short with cartoon characters, a character sheet, a cast of characters for a script, or says "use the cartoon short skill".
 ---
 
 # Cartoon 3D story short (three.js + Remotion)

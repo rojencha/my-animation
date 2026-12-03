@@ -20,12 +20,26 @@ It works in steps:
 | ![style test stills](references/ref2/sheets/styletest_stills.jpg) | ![style test sheet](references/ref2/sheets/styletest_sheet.jpg) |
 | 5 s style test: gumdrop heads, brush outlines, charisma faces | every 6th frame of the test |
 
+## House character style: INK-PILL CAST
+Every character is drawn with one library (`style/tools/cast2d.js`) to one spec (`style/STYLE_GUIDE.md`):
+a broad oval head over a pill body, no nose, chunky wedge brows, a doubled ink line, a fabric texture on every outfit,
+and one signature item per character. The same look carries any cast, with outfits researched for accuracy:
+
+| | |
+|---|---|
+| ![house style guide](style/sheets/STYLE_GUIDE.png) | ![house cast](style/sheets/cast_sheet.png) |
+| ![Japan tradition cast](style/sheets/japan_cast.png) | ![Nepal tradition cast](style/sheets/nepal_cast.png) |
+
+A new character is one preset object; a new themed cast is one file in `style/tools/casts/`. See
+[style/STYLE_GUIDE.md §10](style/STYLE_GUIDE.md) and the [cast tools README](style/tools/README.md).
+
 ## What's in this repo
 
 | Path | What it is |
 |---|---|
 | `SKILL.md` | The skill Claude follows: pipeline, user rules, look values, gotchas |
-| `CAST.md` | Character spec: lumpy gumdrop heads, brush-stroke outlines, faces with attitude, costumes, acting |
+| `style/` | **The house character style (wins over CAST.md):** STYLE_GUIDE.md, the drawing library, casts (Japan, Nepal), sheets and lit shot recipes |
+| `CAST.md` | Older character spec (gumdrop heads); still used for acting and walk cycles |
 | `SCENE.md` | Sets, light moods, grade, depth of field, **fast dynamic camera**, transitions, effects, **caption style** |
 | `SCRIPTING.md` | Hook formulas, pacing (3.9–4.1 words/s), beat timing, and what you get at the script gate |
 | `templates/ref2/` | **Current starting code** for a new short (characters + warm grade, from the style test) |
@@ -167,3 +181,11 @@ Based on the free skill from "How to Make Viral Animated Shorts Using Claude (Fu
 scene specs, the `templates/ref2` code and the portable project.
 
 MIT, see `LICENSE`.
+
+## Maintaining this skill
+- **Edit here, then reinstall:** change files in this repo, then run `bash install.sh` (or `git pull` inside
+  `~/.claude/skills/cartoon-3d-short` if you cloned it there). The installed copy is what Claude reads.
+- **Render a cast sheet:** serve `style/` (`python3 -m http.server 8766` from `style/`) and open
+  `http://127.0.0.1:8766/tools/cast.html?cast=japan` (or `nepal`, or your own `casts/<name>.js`).
+- **Never commit** reference footage or frames from other channels (`.gitignore` blocks `references/frames/`, `vids/`, renders and audio).
+- Log every change in [CHANGELOG.md](CHANGELOG.md).
