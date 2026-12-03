@@ -3,12 +3,8 @@
 // a period-true outfit (kimono collar, obi, hakama, kamishimo ...), one prop and a palette.
 // Kimono collars follow the real rule: the wearer's left panel over the right (a "y" seen from the front).
 import { ctx, INK, TAU, rnd, eggPath, ink, ribbing, quilt, stitch, glossHair, formShade } from '../cast2d.js';
-const g = new Proxy({}, { get: (_, k) => { const c = ctx(), v = c[k]; return typeof v === 'function' ? v.bind(c) : v; }, set: (_, k, v) => { ctx()[k] = v; return true; } });
+import { g, HAIR, GREY, line, fillInk, circle, scatter, cap, headband } from './kit.js';
 
-const HAIR = '#1d1a1f', GREY = '#bdb8c0';
-const line = (pts, w, col = INK) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.lineWidth = w; g.strokeStyle = col; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); };
-const fillInk = (fn, col, w) => { fn(); g.fillStyle = col; g.fill(); ink(w); };
-const circle = (x, y, r, col, w = 2) => fillInk(() => { g.beginPath(); g.arc(x, y, r, 0, TAU); }, col, w);
 
 /** the kimono "y" collar: the under-collar band and the top panel's edge crossing from upper-right to lower-left */
 const yCollar = (cx, top, tw, T, W, band = '#f4efe6', edge = 'rgba(0,0,0,0.35)', bw = 0.07) => {
@@ -21,20 +17,8 @@ const yCollar = (cx, top, tw, T, W, band = '#f4efe6', edge = 'rgba(0,0,0,0.35)',
 const obi = (cx, top, tw, T, W, col, cord, y = 0.58, h = 0.2) => { g.fillStyle = col; g.fillRect(cx - tw, top + T * y, 2 * tw, T * h); g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(cx - tw, top + T * y, 2 * tw, 3); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(cx - tw, top + T * (y + h) - 3, 2 * tw, 3); if (cord) line([[cx - tw, top + T * (y + h / 2)], [cx + tw, top + T * (y + h / 2)]], 4, cord); };
 /** a family crest (kamon): a ring with a simple flower inside */
 const kamon = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = '#f4efe6'; g.fill(); g.beginPath(); g.arc(x, y, r * 0.78, 0, TAU); g.fillStyle = 'rgba(0,0,0,0.45)'; g.fill(); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU - Math.PI / 2; g.beginPath(); g.ellipse(x + Math.cos(a) * r * 0.36, y + Math.sin(a) * r * 0.36, r * 0.28, r * 0.2, a, 0, TAU); g.fillStyle = '#f4efe6'; g.fill(); } };
-/** small all-over pattern dots (kimono prints) */
-const scatter = (x0, y0, w, h, fn, n) => { for (let i = 0; i < n; i++) fn(x0 + rnd() * w, y0 + rnd() * h); };
 const sakura = (x, y, r, col) => { for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; g.beginPath(); g.ellipse(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.5, r * 0.34, a, 0, TAU); g.fillStyle = col; g.fill(); } g.beginPath(); g.arc(x, y, r * 0.2, 0, TAU); g.fillStyle = '#ffd34a'; g.fill(); };
 const waves = (x0, y0, w, h, col, r = 12) => { g.strokeStyle = col; g.lineWidth = 2.2; for (let y = y0; y < y0 + h + r; y += r) for (let x = x0 - r + ((y / r) % 2) * r; x < x0 + w + r; x += r * 2) for (const k of [1, 0.66, 0.33]) { g.beginPath(); g.arc(x, y, r * k, Math.PI, TAU); g.stroke(); } };
-/** a hairline cap inside the head clip, between y = from (relative H) and the top; front: hairline height at the centre */
-const cap = (cx, hy, W, H, col, front, side = front + 0.25) => {
-  g.beginPath(); g.moveTo(cx - W * 0.6, hy + H * side); g.lineTo(cx - W * 0.6, hy - H * 0.7); g.lineTo(cx + W * 0.6, hy - H * 0.7); g.lineTo(cx + W * 0.6, hy + H * side);
-  g.quadraticCurveTo(cx + W * 0.4, hy + H * (front + 0.05), cx, hy + H * front); g.quadraticCurveTo(cx - W * 0.4, hy + H * (front + 0.05), cx - W * 0.6, hy + H * side); g.closePath(); glossHair(cx, hy, W, H, col);
-  g.beginPath(); g.moveTo(cx + W * 0.6, hy + H * side); g.quadraticCurveTo(cx + W * 0.4, hy + H * (front + 0.05), cx, hy + H * front); g.quadraticCurveTo(cx - W * 0.4, hy + H * (front + 0.05), cx - W * 0.6, hy + H * side); ink(W * 0.026);
-};
-const headband = (cx, hy, W, H, a, b, y = -0.24) => {   // a twisted hachimaki with knot tails at the side
-  g.save(); eggPath(cx, hy, W, H); g.clip(); g.fillStyle = a; g.fillRect(cx - W, hy + H * y, 2 * W, H * 0.13); g.strokeStyle = b; g.lineWidth = 3; for (let x = -W; x < W; x += W * 0.07) { g.beginPath(); g.moveTo(cx + x, hy + H * y); g.lineTo(cx + x + W * 0.05, hy + H * (y + 0.13)); g.stroke(); } g.beginPath(); g.rect(cx - W, hy + H * y, 2 * W, H * 0.13); ink(W * 0.022); g.restore();
-  for (const [dx, dy] of [[0.12, 0.28], [0.2, 0.16]]) fillInk(() => { g.beginPath(); g.moveTo(cx + W * 0.47, hy + H * (y + 0.06)); g.quadraticCurveTo(cx + W * (0.47 + dx), hy + H * (y + dy * 0.5), cx + W * (0.5 + dx), hy + H * (y + dy)); g.lineTo(cx + W * (0.46 + dx), hy + H * (y + dy + 0.04)); g.quadraticCurveTo(cx + W * 0.5, hy + H * (y + 0.15), cx + W * 0.47, hy + H * (y + 0.1)); g.closePath(); }, a, W * 0.018);
-};
 
 // =====================================================================================
 export const KENJI = {   // samurai: shaved-pate topknot, winged kamishimo over a kimono, hakama, katana

@@ -152,7 +152,9 @@ Each pass fixed what the comparison showed:
 4. A flat horizon cut through a character's head.
 
 ## 10. Big casts (10+ characters, themed outfits)
-Proven with `style/sheets/japan_cast.png`, ten Japan tradition characters from `style/tools/casts/japan.js`.
+Proven with two casts of ten: `style/sheets/japan_cast.png` (`casts/japan.js`) and `style/sheets/nepal_cast.png` (`casts/nepal.js`).
+- Shared cast helpers live in `casts/kit.js` (`g`, `line`, `fillInk`, `circle`, `scatter`, `cap`, `headband`, `HAIR`, `GREY`).
+- Render any cast sheet with `tools/cast.html?cast=<file>`. The page loads `casts/<file>.js` and draws the export named `<FILE>`.
 - Put one file per theme in `style/tools/casts/<theme>.js` and one preset per character. The face, ink, skin and construction always stay the house ones; never caricature features to show where someone is from.
 - Make the characters different through these:
   - **head silhouette:** a topknot, a bun, a hood, a cone hat, a shaved head, long hair;
