@@ -1,0 +1,21 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#f3ece0}canvas{display:block}</style>
+</head><body><canvas id="c" width="1600" height="700"></canvas>
+<script type="module">
+// A cast sheet for any cast file: cast.html?cast=<name> loads casts/<name>.js and draws its export <NAME> (+ TITLE).
+// Five characters per row, W = 120 per figure. Every character is drawn by the production library (cast2d.js).
+import { useCtx, figure } from './cast2d.js';
+const q = new URLSearchParams(location.search), key = q.get('cast') || 'house';
+const mod = await import(`./casts/${key}.js`), CAST = mod[key.toUpperCase()], TITLE = q.get('title') || mod.TITLE || `${key.toUpperCase()} CAST`;
+const rows = Math.ceil(CAST.length / 5), cv = document.getElementById('c'); cv.height = 160 + rows * 515 + 10; document.body.style.width = '1600px';
+const g = cv.getContext('2d'); useCtx(g); g.fillStyle = '#f3ece0'; g.fillRect(0, 0, cv.width, cv.height);
+const F = 'Helvetica Neue, Arial, sans-serif';
+const txt = (s, x, y, size, col, w, align = 'center') => { g.font = `${w} ${size}px ${F}`; g.fillStyle = col; g.textAlign = align; g.fillText(s, x, y); };
+txt(TITLE, 60, 78, 46, '#2c2a33', 900, 'left');
+txt(`${CAST.length} character${CAST.length === 1 ? "" : "s"} · one house style (INK-PILL CAST) · each = one preset in tools/casts/${key}.js`, 62, 112, 18, '#6a6474', 500, 'left');
+for (let r = 0; r < rows; r++) { g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.roundRect(40, 140 + r * 515, 1520, 495, 22); g.fill(); }
+CAST.forEach((o, i) => { const n = Math.min(5, CAST.length - Math.floor(i / 5) * 5), col = i % 5, row = Math.floor(i / 5), x = 800 + (col - (n - 1) / 2) * 305, y = 560 + row * 515;
+  figure(x, y, 120, o); txt(o.name || '', x, y + 44, 20, '#2c2a33', 900); txt(o.role || '', x, y + 68, 15, '#6a6474', 500); });
+window.__done = true;
+</script></body></html>

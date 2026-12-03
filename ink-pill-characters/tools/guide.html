@@ -1,0 +1,58 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;width:1600px;height:2300px;overflow:hidden;background:#f3ece0}canvas{display:block}</style>
+</head><body><canvas id="c" width="1600" height="2300"></canvas>
+<script type="module">
+// The one-page house style guide, drawn with the production library (cast2d.js) so it can never drift from the code.
+import { useCtx, figure, maya, dev, nani, leo, FACES, face, INK } from './cast2d.js';
+const g = document.getElementById('c').getContext('2d'); useCtx(g);
+const TAU = Math.PI * 2, F = 'Helvetica Neue, Arial, sans-serif';
+const txt = (s, x, y, size = 18, col = '#2c2a33', w = 700, align = 'left') => { g.font = `${w} ${size}px ${F}`; g.fillStyle = col; g.textAlign = align; g.fillText(s, x, y); g.textAlign = 'left'; };
+const para = (lines, x, y, size = 17, lh = 26, col = '#3d3a46') => lines.forEach((l, i) => { const b = l.startsWith('!'); txt(b ? l.slice(1) : l, x, y + i * lh, size, b ? '#b0362e' : col, b ? 700 : 400); });
+const panel = (x, y, w, h, title, n) => { g.fillStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.roundRect(x, y, w, h, 22); g.fill(); txt(`${n}`, x + 24, y + 44, 30, '#e0a23a', 900); txt(title.toUpperCase(), x + 62, y + 42, 20, '#2c2a33', 800); };
+const dim = (x0, y0, x1, y1, label, side = 1) => { g.strokeStyle = '#c0392b'; g.lineWidth = 2; g.setLineDash([]); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); for (const [x, y] of [[x0, y0], [x1, y1]]) { g.beginPath(); g.arc(x, y, 3.5, 0, TAU); g.fillStyle = '#c0392b'; g.fill(); } txt(label, (x0 + x1) / 2 + side * 10, (y0 + y1) / 2 + 6, 15, '#c0392b', 800, side > 0 ? 'left' : 'right'); };
+
+// header
+txt('INK-PILL CAST', 60, 92, 54, '#2c2a33', 900); txt('House character style guide · 2D characters for the 3D world · v1 (2026-12-03)', 62, 128, 20, '#6a6474', 500);
+txt('Every size is in head widths (W). Draw with style/tools/cast2d.js; the full spec is style/STYLE_GUIDE.md.', 62, 158, 17, '#6a6474', 400);
+
+// 1 · construction
+panel(40, 190, 760, 860, 'Construction (in head widths W)', 1);
+const W = 260, cx = 400, y0 = 980;
+figure(cx, y0, W, { ...maya, expr: 'cool', pose: { lean: 0, step: 0.0, tilt: 0 } });
+{ const H = W * 0.84, L = W * 1.05, T = W * 1.0, top = y0 - L - T + W * 0.1, hy = top + W * 0.12 - H / 2, tw = W * 0.66;
+  dim(cx - W / 2, hy - H / 2 - 22, cx + W / 2, hy - H / 2 - 22, 'W = head width', 1);
+  dim(cx + W / 2 + 30, hy - H / 2, cx + W / 2 + 30, hy + H / 2, 'head 0.84 W', 1);
+  dim(cx - W / 2 - 30, hy + H / 2 - W * 0.12, cx - W / 2 - 30, hy + H / 2, 'overlap 0.12 W', -1);
+  dim(cx - tw / 2, top + T * 0.55, cx + tw / 2, top + T * 0.55, '', 1); txt('torso 0.66 W pill', cx + tw / 2 + 50, top + T * 0.55 + 5, 15, '#c0392b', 800);
+  dim(cx + W / 2 + 30, top + T * 0.86, cx + W / 2 + 30, y0, 'legs 1.05 W', 1);
+  para(['ink #1b1517 · head line 0.034 W', 'limbs 0.036 W · hands ● 0.042 W', 'line doubled lower-right', '(heavier on the shadow side)'], 70, 940, 15, 22, '#6a6474'); }
+
+// 2 · faces
+panel(830, 190, 730, 860, 'Face library', 2);
+Object.keys(FACES).forEach((e, i) => { const x = 960 + (i % 3) * 225, y = 330 + Math.floor(i / 3) * 235, w = 150, h = w * 0.84;
+  maya.hairBack(x, y, w, h); g.save(); g.beginPath(); for (let k = 0; k <= 96; k++) { const a = (k / 96) * TAU, xx = Math.cos(a), yy = Math.sin(a); const px = x + xx * (w / 2) * (1 - 0.04 * yy), py = y + yy * (h / 2); k ? g.lineTo(px, py) : g.moveTo(px, py); } g.closePath(); g.fillStyle = '#f6f2ec'; g.fill(); g.lineWidth = w * 0.034; g.strokeStyle = INK; g.stroke(); g.clip(); maya.hair(x, y, w, h); g.restore(); face(x, y, w, h, e, maya); maya.hat(x, y, w, h);
+  txt(e.toUpperCase() + (e === 'cool' ? ' (default)' : ''), x, y + 105, 14, '#5a5466', 800, 'center'); });
+para(['Brows = the acting: 0.23 W wedges, 0.075 W thick at the inner end.', 'Eyes ±0.15 W apart, 0.05 H below centre. No nose, ever.', 'Idle at COOL (half-lids); spend SHOCK / LAUGH on the beat.'], 860, 975, 16, 24);
+
+// 3 · cast + palettes
+panel(40, 1080, 1520, 520, 'The cast · one signature each', 3);
+const cast = [[maya, 'MAYA', 'hair clip · crossbody strap', ['#3fae9e', '#2d1d17', '#f2b43c', '#8a5a34']], [dev, 'DEV (dad)', 'tweed flat cap · moustache', ['#9a6440', '#6f6a5e', '#5a3a26', '#eef0f2']], [nani, 'NANI', 'bun + pin · round glasses', ['#7d55a6', '#e8b04a', '#c9c4cf', '#3b8f6e']], [leo, 'LEO (kid)', 'pompom beanie · star badge', ['#e5473b', '#f6efe4', '#f39a2c', '#ffd34a']]];
+cast.forEach(([o, n, sig, pal], i) => { const x = 230 + i * 370; figure(x, 1478, 122, o); txt(n, x, 1515, 18, '#2c2a33', 900, 'center'); txt(sig, x, 1540, 14, '#6a6474', 500, 'center'); pal.forEach((c, k) => { g.fillStyle = c; g.beginPath(); g.roundRect(x - 70 + k * 36, 1556, 30, 26, 6); g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke(); }); });
+
+// 4 · fabric
+panel(40, 1630, 560, 620, 'Fabric = premium', 4);
+const sw = [['Ribbing', maya], ['Cable knit', dev], ['Quilting', nani], ['Stripes', leo]];
+sw.forEach(([n, o], i) => { const x = 110 + (i % 2) * 250, y = 1700 + Math.floor(i / 2) * 250, tw = 150, T = 180;
+  g.save(); g.beginPath(); g.roundRect(x, y, tw, T, [tw * 0.42, tw * 0.42, tw * 0.5, tw * 0.5]); g.fillStyle = o.cloth; g.fill(); g.clip(); o.texture(x + tw / 2, y, tw, T);
+  const gr = g.createLinearGradient(x, 0, x + tw, 0); gr.addColorStop(0, 'rgba(20,10,30,0.25)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.1)'); gr.addColorStop(0.58, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(20,10,30,0.48)'); g.fillStyle = gr; g.fillRect(x, y, tw, T); g.restore();
+  g.beginPath(); g.roundRect(x, y, tw, T, [tw * 0.42, tw * 0.42, tw * 0.5, tw * 0.5]); g.lineWidth = 5; g.strokeStyle = INK; g.stroke(); txt(n, x + tw + 14, y + T / 2, 16, '#2c2a33', 800); });
+para(['Every torso: a texture + rounded shading', '+ one cross element (strap / sash / band).'], 70, 2210, 16, 24);
+
+// 5 · shots
+panel(630, 1630, 930, 620, 'Lighting the card in the 3D shot', 5);
+const shots = [['A', 'Night practical', 'amb #d6dcef · warm key L'], ['B', 'Hard sun', 'amb #fff7ee · low lens'], ['C', 'Warm two-shot', 'amb #fae8d4 · FG crop'], ['D', 'Big prop', 'amb #f2e2cc · prop right']];
+let loaded = 0;
+shots.forEach(([s, n, d], i) => { const im = new Image(); im.onload = () => { const x = 660 + i * 225, y = 1690, w = 205, h = w * 16 / 9; g.save(); g.beginPath(); g.roundRect(x, y, w, h, 12); g.clip(); g.drawImage(im, x, y, w, h); g.restore(); txt(`${s} · ${n}`, x, y + h + 26, 15, '#2c2a33', 800); txt(d, x, y + h + 46, 12, '#6a6474', 500); if (++loaded === 4) window.__done = true; }; im.src = `/sheets/shot_${s}.png`; });
+txt('multiply ambient → overlay key (never screen) → 2 px rim on the far edge · no tone curve on cards · real cast shadow + DOF', 660, 2232, 14, '#b0362e', 700);
+</script></body></html>

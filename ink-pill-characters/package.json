@@ -1,0 +1,12 @@
+{
+  "name": "ink-pill-characters",
+  "version": "2.0.0",
+  "private": true,
+  "description": "INK-PILL CAST: house 2D character style, drawing library, themed casts and render tools",
+  "scripts": {
+    "sheet": "node scripts/render.js",
+    "sheets": "node scripts/render.js 'cast.html?cast=house' sheets/house_cast.png && node scripts/render.js 'cast.html?cast=japan' sheets/japan_cast.png && node scripts/render.js 'cast.html?cast=nepal' sheets/nepal_cast.png && node scripts/render.js guide.html sheets/STYLE_GUIDE.png"
+  },
+  "dependencies": { "playwright": "^1.47.0" },
+  "optionalDependencies": { "three": "^0.169.0" }
+}

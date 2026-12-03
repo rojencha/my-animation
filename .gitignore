@@ -17,3 +17,4 @@ references/ref2/frames/
 references/**/vids/
 # OS
 .DS_Store
+dist/
