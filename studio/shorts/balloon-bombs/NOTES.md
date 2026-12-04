@@ -1,0 +1,12 @@
+# Paper Balloons Over America: production notes
+
+| Step | Where | Notes |
+|---|---|---|
+| Facts + script | `SCRIPT.md` | 242 words, sources at the top. Approved by the user at the script gate. Unverifiable claims (glue-eating, sumo hall, 1987 paper cranes, B-29 raids on the hydrogen plants) were left out |
+| Voice | `voice/voice.wav`, `voice/words.json`, `voice/captions.json` | Kokoro-82M `am_michael`, speed 1.40 → 59.8 s, 4.08 w/s, gaps 0.08/0.12 s. Whisper `small.en`: 240/244 words matched. 178 caption cues (2.97/s, median hold 8 f) |
+| Picture | `src/videos/balloon/` (composition `BalloonShort`, 1080×1920, 30 fps, 1830 f) | New sets in `sets_balloon.ts`: launch beach, jet-stream sky + ocean, school-hall workshop, newsroom with a live wall map, command room with the Pacific map table, the power works at night, the Oregon forest with the blanket and memorial stone; the geology bench in the lab. The 10 m washi balloon (envelope, shroud lines, ballast ring with sandbags, barometer box and bomb), a fleet of 90 instanced balloons, the scrolling jet-stream tube. New toon features: `bob` hair, `visor` eyeshade, cap `star`, `shush`, props `handset` / `brush` / `news` / `camera`. 15 shots, ~32 framings, snap zooms, whips, orbits, a sway on every frame. Burned-in captions (`src/common/Captions.tsx`), fade to black at the end |
+| Sound | `audio/sound.py` → `audio/mix.wav`, stems, `audio/cues.md` | Original "Paper and Wind" theme: glock/vibes over pizzicato; hard stops on "silence" and "nothing"; a timpani hit on "plutonium"; horn stabs on the three No's; silence + radio static for the generals; slow pads + half-speed music box for the forest. SFX: surf, wind, ropes, brushes, the barometer click, the falling sandbag, the gas hiss, sparks and a power-down, typewriters, a telephone, shushes, stamps. −14.6 LUFS, −1.4 dBTP |
+| Render | `scripts/render_balloon_1080.sh` + `scripts/render_balloon_fix.sh` | 1080p, software WebGL, 4 resumable chunks, concat + mux `-map 0:v:0 -map 1:a:0`. QA caught a floor/ocean z-fight in shots 3, 9, 11 (the sky ocean plane ran under the other sets): ocean moved to x ≥ 1500 and 0.5 m down, shots 3/9/11/14 re-rendered and spliced (crf 16). Final QA: 1830 f, 61.0 s, −14.7 LUFS, −1.4 dBFS, no unplanned black/white/frozen frames, remaining pops are planned snaps and whips |
+
+**Tone.** The six victims are shown only small and far away, walking and then standing by the balloon. There is no
+blast; the picture cuts to the empty blanket and the memorial stone.
