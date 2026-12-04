@@ -3,7 +3,8 @@
 //   useCtx(ctx)                      -> draw into this 2D context
 //   figure(cx, soleY, W, preset)     -> one full character (preset = maya | dev | nani | leo | your own)
 //   litCard(preset, opts)            -> a 600x900 canvas, the character drawn and lit for a shot (STYLE_GUIDE §8)
-//   FACES                            -> the expression library (neutral, cool, smug, shock, angry, sad, laugh)
+//   FACES / EXPRS                    -> the expression library (18 faces, see EXPRS for the order)
+//   POSES                            -> named body poses (idle, walk, point, wave, cheer, shrug, think, crossed, hips, clasp)
 // Presets carry: cloth, tw, torso, legs, dir, expr, pose{lean, step, tilt, arms}, texture, detail, over,
 // hair, hairBack, hairOver, hat, glasses, blush, faceDy, skin (a SKINS name or a hex).
 
@@ -83,7 +84,33 @@ const FACES = {
   laugh: { eye: 'happy', brow: [0.15, 0.15], mouth: 'grin', blush: 1 },
   sleep: { eye: 'closed', brow: [0.08, 0.08], mouth: 'smile' },
   tired: { eye: 'tired', brow: [0.3, 0.3], mouth: 'wobble' },
+  // the expanded set (model sheets): same eyes / brows / mouth parts, new combinations and a few new parts
+  surprised: { eye: 'shock', brow: [0.4, 0.4], mouth: 'o' },
+  cry: { eye: 'closed', brow: [0.5, 0.5], mouth: 'frown', tears: 1 },
+  think: { eye: 'look', brow: [0.3, -0.12], mouth: 'flat' },
+  embarrassed: { eye: 'dot', brow: [0.3, 0.3], mouth: 'squiggle', blush: 1, sweat: 1 },
+  worried: { eye: 'dot', brow: [0.48, 0.48], mouth: 'flat', sweat: 1 },
+  determined: { eye: 'dot', brow: [-0.32, -0.32], mouth: 'flat' },
+  wink: { eye: 'wink', brow: [0.1, 0.25], mouth: 'grin', blush: 1 },
+  love: { eye: 'heart', brow: [0.2, 0.2], mouth: 'smile', blush: 1 },
+  disgust: { eye: 'half', brow: [0.25, -0.35], mouth: 'squiggle' },
 };
+/** the expression names in sheet order */
+export const EXPRS = Object.keys(FACES);
+/** named body poses: { lean, step, tilt, arms: [[side, elbow, hand]] } in head widths from each shoulder (y down) */
+export const POSES = {
+  idle: { lean: 2, step: 0.06, tilt: -3, arms: [[-1, [-0.14, 0.26], [-0.06, 0.5]], [1, [0.14, 0.26], [0.06, 0.5]]] },
+  walk: { lean: 6, step: 0.24, tilt: 2, arms: [[-1, [-0.04, 0.26], [0.12, 0.46]], [1, [0.16, 0.24], [0.26, 0.42]]] },
+  point: { lean: -4, step: 0.1, tilt: -6, arms: [[-1, [-0.14, 0.26], [-0.06, 0.5]], [1, [0.28, 0.02], [0.56, -0.08]]] },
+  wave: { lean: 0, step: 0.06, tilt: 6, arms: [[-1, [-0.14, 0.26], [-0.06, 0.5]], [1, [0.26, -0.02], [0.3, -0.32]]] },
+  cheer: { lean: 0, step: 0.12, tilt: 0, arms: [[-1, [-0.24, -0.06], [-0.3, -0.38]], [1, [0.24, -0.06], [0.3, -0.38]]] },
+  shrug: { lean: 0, step: 0.04, tilt: 9, arms: [[-1, [-0.26, 0.12], [-0.38, 0.0]], [1, [0.26, 0.12], [0.38, 0.0]]] },
+  think: { lean: 2, step: 0.05, tilt: 7, arms: [[-1, [-0.04, 0.3], [0.26, 0.34]], [1, [0.08, 0.3], [-0.22, -0.08]]] },
+  crossed: { lean: -2, step: 0.04, tilt: -4, arms: [[-1, [-0.04, 0.26], [0.3, 0.3]], [1, [0.04, 0.3], [-0.3, 0.26]]] },
+  hips: { lean: -3, step: 0.12, tilt: -5, arms: [[-1, [-0.3, 0.2], [-0.06, 0.48]], [1, [0.3, 0.2], [0.06, 0.48]]] },
+  clasp: { lean: 3, step: 0.05, tilt: 6, arms: [[-1, [-0.12, 0.28], [0.2, 0.44]], [1, [0.12, 0.28], [-0.2, 0.44]]] },
+};
+const heartAt = (x, y, s) => { g.beginPath(); g.moveTo(x, y + s * 0.35); g.bezierCurveTo(x - s * 0.1, y + s * 0.2, x - s * 0.55, y + s * 0.05, x - s * 0.5, y - s * 0.22); g.bezierCurveTo(x - s * 0.45, y - s * 0.5, x - s * 0.08, y - s * 0.52, x, y - s * 0.22); g.bezierCurveTo(x + s * 0.08, y - s * 0.52, x + s * 0.45, y - s * 0.5, x + s * 0.5, y - s * 0.22); g.bezierCurveTo(x + s * 0.55, y + s * 0.05, x + s * 0.1, y + s * 0.2, x, y + s * 0.35); g.closePath(); };
 const face = (cx, cy, w, h, expr, opt = {}) => {
   const F = opt.blink ? { ...FACES[expr], eye: 'closed' } : FACES[expr], ex = w * 0.15, ey = cy + h * 0.05, er = w * 0.062;
   if (F.blush ?? opt.blush) for (const s of [-1, 1]) { const gr = g.createRadialGradient(cx + s * w * 0.27, ey + h * 0.16, 2, cx + s * w * 0.27, ey + h * 0.16, w * 0.11); gr.addColorStop(0, `rgba(${lum(skinHex(opt.skin)) < 0.55 ? '200,70,80,0.38' : '255,120,140,0.45'})`); gr.addColorStop(1, 'rgba(255,120,140,0)'); g.fillStyle = gr; g.fillRect(cx - w, cy - h, 2 * w, 2 * h); }
@@ -95,6 +122,10 @@ const face = (cx, cy, w, h, expr, opt = {}) => {
     if (F.eye === 'closed') { g.beginPath(); g.arc(x, ey - er * 0.5, er * 1.05, Math.PI * 0.15, Math.PI * 0.85); ink(w * 0.03); }
     if (F.eye === 'tired') { g.save(); g.beginPath(); g.rect(x - er * 2, ey + er * 0.25, er * 4, er * 3); g.clip(); g.beginPath(); g.ellipse(x, ey, er * 1.2, er * 1.0, 0, 0, TAU); g.fillStyle = INK; g.fill(); g.restore(); g.beginPath(); g.moveTo(x - er * 1.4, ey + er * 0.25); g.lineTo(x + er * 1.4, ey + er * 0.25); ink(w * 0.03);
       for (const k of [1.6, 2.3]) { g.beginPath(); g.arc(x, ey + er * (k - 1.2), er * 1.2, Math.PI * 0.2, Math.PI * 0.8); g.lineWidth = w * 0.014; g.strokeStyle = 'rgba(90,60,90,0.55)'; g.stroke(); } }
+    if (F.eye === 'look') { g.beginPath(); g.ellipse(x + er * 0.45, ey - er * 0.45, er * 0.85, er * 1.1, 0, 0, TAU); g.fillStyle = INK; g.fill(); g.beginPath(); g.arc(x + er * 0.2, ey - er * 0.85, er * 0.26, 0, TAU); g.fillStyle = '#fff'; g.fill(); }
+    if (F.eye === 'wink') { if (s < 0) { g.beginPath(); g.arc(x, ey + er * 0.6, er * 1.05, Math.PI * 1.1, Math.PI * 1.9); ink(w * 0.035); } else { g.beginPath(); g.ellipse(x, ey, er * 0.9, er * 1.2, 0, 0, TAU); g.fillStyle = INK; g.fill(); g.beginPath(); g.arc(x - er * 0.3, ey - er * 0.45, er * 0.28, 0, TAU); g.fillStyle = '#fff'; g.fill(); } }
+    if (F.eye === 'heart') { heartAt(x, ey, er * 3.2); g.fillStyle = '#e5473b'; g.fill(); ink(w * 0.016); g.beginPath(); g.arc(x - er * 0.55, ey - er * 0.5, er * 0.3, 0, TAU); g.fillStyle = 'rgba(255,255,255,0.7)'; g.fill(); }
+    if (F.tears) { g.beginPath(); g.moveTo(x - er * 0.2, ey + er * 0.4); g.quadraticCurveTo(x - er * 1.0, ey + h * 0.2, x - er * 0.5, ey + h * 0.32); g.quadraticCurveTo(x + er * 0.4, ey + h * 0.2, x + er * 0.3, ey + er * 0.4); g.closePath(); g.fillStyle = '#9fd3f5'; g.fill(); g.lineWidth = w * 0.012; g.strokeStyle = INK; g.stroke(); }
     if (F.eye === 'happy') { g.beginPath(); g.arc(x, ey + er * 0.6, er * 1.05, Math.PI * 1.1, Math.PI * 1.9); ink(w * 0.035); }
     const [r0, r1] = F.brow, ang = s < 0 ? r0 : r1;
     brow(x, ey - h * 0.21 + (F.eye === 'shock' ? -h * 0.05 : 0), s, w, ang, w * 0.075);
@@ -105,6 +136,9 @@ const face = (cx, cy, w, h, expr, opt = {}) => {
   if (F.mouth === 'smirk') { g.moveTo(cx - mw * 0.5, my + h * 0.01); g.quadraticCurveTo(cx + mw * 0.2, my + h * 0.04, cx + mw * 0.7, my - h * 0.03); ink(w * 0.025); }
   if (F.mouth === 'frown') { g.moveTo(cx - mw * 0.5, my + h * 0.03); g.quadraticCurveTo(cx, my - h * 0.02, cx + mw * 0.5, my + h * 0.03); ink(w * 0.028); }
   if (F.mouth === 'wobble') { g.moveTo(cx - mw * 0.5, my + h * 0.03); g.bezierCurveTo(cx - mw * 0.2, my - h * 0.02, cx + mw * 0.1, my + h * 0.04, cx + mw * 0.5, my); ink(w * 0.025); }
+  if (F.mouth === 'o') { g.ellipse(cx, my + h * 0.04, mw * 0.32, h * 0.06, 0, 0, TAU); g.fillStyle = '#4a1620'; g.fill(); ink(w * 0.022); }
+  if (F.mouth === 'flat') { g.moveTo(cx - mw * 0.5, my + h * 0.02); g.lineTo(cx + mw * 0.5, my + h * 0.015); ink(w * 0.025); }
+  if (F.mouth === 'squiggle') { g.moveTo(cx - mw * 0.6, my + h * 0.02); for (let i = 1; i <= 4; i++) g.lineTo(cx - mw * 0.6 + i * mw * 0.3, my + h * (i % 2 ? -0.005 : 0.035)); ink(w * 0.022); }
   if (F.mouth === 'grin' || F.mouth === 'teeth') {
     const open = F.mouth === 'grin';
     g.moveTo(cx - mw, my - h * 0.01); g.quadraticCurveTo(cx, my + (open ? h * 0.01 : -h * 0.01), cx + mw, my - h * 0.01); g.quadraticCurveTo(cx + mw * 0.8, my + h * (open ? 0.13 : 0.08), cx, my + h * (open ? 0.14 : 0.08)); g.quadraticCurveTo(cx - mw * 0.8, my + h * (open ? 0.13 : 0.08), cx - mw, my - h * 0.01); g.closePath();

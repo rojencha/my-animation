@@ -1,0 +1,64 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#f3ece0}canvas{display:block}</style>
+</head><body><canvas id="c" width="1600" height="3000"></canvas>
+<script type="module">
+// A model sheet for one character: model.html?cast=<name>&i=<index in the cast's unique characters>
+// (or &name=<NAME>). Views (front, mirrored, seated), the colour palette sampled from the drawing, all 18
+// expressions as busts, and the 10 named poses. Everything is drawn by the production library (cast2d.js).
+import { useCtx, figure, EXPRS, POSES, skinHex } from './cast2d.js';
+import { characters } from './roster.js';
+const q = new URLSearchParams(location.search), key = q.get('cast') || 'house';
+const list = await characters(key), pick = q.get('name');
+const ch = pick ? list.find((c) => c.base === pick) : list[+(q.get('i') || 0)];
+const o = ch.o;
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const F = 'Helvetica Neue, Arial, sans-serif';
+const txt = (s, x, y, size, col, w, align = 'center') => { g.font = `${w} ${size}px ${F}`; g.fillStyle = col; g.textAlign = align; g.fillText(s, x, y); };
+const panel = (x, y, w, h) => { g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.roundRect(x, y, w, h, 22); g.fill(); };
+const label = (s, x, y) => txt(s, x, y, 15, '#8a8294', 800);
+/** draw a figure into its own canvas (so a crop or a colour count can be taken) */
+const off = (opts, W, w = 400, h = 760) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const k = c.getContext('2d'); useCtx(k); figure(w / 2, h - 30, W, { ...opts, noGround: true }); useCtx(g); return c; };
+const headBox = (opts, W, w = 400, h = 760) => { const HH = W * 0.84, T = W * (opts.torso ?? 0.95), L = W * (opts.legs ?? 1.05), top = h - 30 - L - T + W * 0.1, hy = top + W * 0.12 - HH / 2; return [w / 2 - W * 0.78, hy - HH * 1.0, W * 1.56, HH * 1.72]; };
+
+useCtx(g); g.fillStyle = '#f3ece0'; g.fillRect(0, 0, cv.width, cv.height);
+txt(ch.base, 60, 84, 56, '#2c2a33', 900, 'left');
+txt(`${o.role || ''}`, 62, 122, 22, '#6a6474', 600, 'left');
+txt(`MODEL SHEET · ${ch.title} · casts/${key}.js · INK-PILL house style`, 1540, 84, 16, '#8a8294', 700, 'right');
+
+// ---- views ----
+panel(40, 150, 1080, 640);
+const VW = 165, VY = 740;
+figure(220, VY, VW, { ...o, noGround: false }); label(`FRONT · FACING ${(o.dir ?? 1) > 0 ? 'RIGHT' : 'LEFT'} (dir ${o.dir ?? 1})`, 220, VY + 36);
+figure(560, VY, VW, { ...o, dir: -(o.dir ?? 1) }); label(`FACING ${(o.dir ?? 1) > 0 ? 'LEFT' : 'RIGHT'} (dir ${-(o.dir ?? 1)})`, 560, VY + 36);
+// seated on a block
+const sitH = 0.85; g.fillStyle = '#c9b8a2'; g.beginPath(); g.roundRect(900 - 150, VY - sitH * VW + 6, 300, sitH * VW - 6, 12); g.fill(); g.fillStyle = '#b8a48c'; g.fillRect(900 - 150, VY - sitH * VW + 6, 300, 18);
+figure(900, VY, VW, { ...o, sit: sitH, noGround: true, pose: { ...(o.pose || {}), arms: POSES.idle.arms } }); label('SEATED', 900, VY + 36);
+
+// ---- palette: the most used colours of the drawing (ink and near-whites of the page excluded) ----
+panel(1140, 150, 420, 640); label('PALETTE', 1350, 190);
+{ const c = off(o, 200), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, n = new Map();
+  for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 250) continue; const r = d[i] >> 3, gg = d[i + 1] >> 3, b = d[i + 2] >> 3; if (r + gg + b < 14) continue; const k = (r << 10) | (gg << 5) | b; n.set(k, (n.get(k) || 0) + 1); }
+  const hx = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }, top = [{ rgb: hx(skinHex(o.skin)), seed: 1 }, ...(o.cloth ? [{ rgb: hx(o.cloth), seed: 1 }] : [])]; for (const [k, v] of [...n].sort((a, b) => b[1] - a[1])) { const rgb = [(k >> 10) << 3, ((k >> 5) & 31) << 3, (k & 31) << 3]; if (top.every((t) => Math.abs(t.rgb[0] - rgb[0]) + Math.abs(t.rgb[1] - rgb[1]) + Math.abs(t.rgb[2] - rgb[2]) > 60)) top.push({ rgb, v }); if (top.length >= 9) break; }
+  const hex = (rgb) => '#' + rgb.map((v) => Math.min(255, v + 4).toString(16).padStart(2, '0')).join('');
+  const rows = [['skin', skinHex(o.skin)], ['outfit', o.cloth], ...top.filter((t) => !t.seed).map((t) => ['', hex(t.rgb)])].filter(([n, h], i, a) => h && a.findIndex((x) => x[1] === h) === i).slice(0, 8);
+  rows.forEach(([nm, h], i) => { const y = 220 + i * 68; g.fillStyle = h; g.beginPath(); g.roundRect(1180, y, 90, 52, 10); g.fill(); g.lineWidth = 3; g.strokeStyle = '#1b1517'; g.stroke(); txt(h.toUpperCase(), 1290, y + 26, 22, '#2c2a33', 800, 'left'); if (nm) txt(nm, 1290, y + 46, 14, '#8a8294', 700, 'left'); });
+  txt('ink #1B1517 · doubled outline', 1180, 770, 14, '#8a8294', 700, 'left'); }
+
+// ---- expressions (busts) ----
+const EY = 820, cols = 6, cw = 252, chh = 232;
+panel(40, EY, 1520, 40 + Math.ceil(EXPRS.length / cols) * chh + 10); label(`EXPRESSIONS (${EXPRS.length})`, 800, EY + 32);
+EXPRS.forEach((e, i) => { const W = 120, opts = { ...o, expr: e, pose: { ...(o.pose || {}), arms: POSES.idle.arms } }, c = off(opts, W), [sx, sy, sw, sh] = headBox(opts, W);
+  const x = 60 + (i % cols) * cw, y = EY + 48 + Math.floor(i / cols) * chh, s = Math.min((cw - 14) / sw, (chh - 40) / sh);
+  g.drawImage(c, sx, sy, sw, sh, x + (cw - sw * s) / 2, y, sw * s, sh * s); txt(e, x + cw / 2, y + chh - 16, 16, '#2c2a33', 800); });
+
+// ---- poses ----
+const PY = EY + 40 + Math.ceil(EXPRS.length / cols) * chh + 30, names = Object.keys(POSES), pw = 300, ph = 420;
+panel(40, PY, 1520, 50 + Math.ceil(names.length / 5) * ph); label(`POSES (${names.length})`, 800, PY + 32);
+names.forEach((p, i) => { const x = 40 + 160 + (i % 5) * pw, y = PY + 40 + Math.floor(i / 5) * ph + ph - 60;
+  figure(x, y, 108, { ...o, pose: POSES[p], expr: { cheer: 'laugh', shrug: 'smug', think: 'think', clasp: 'love', wave: 'laugh', point: 'surprised', hips: 'determined', crossed: 'cool' }[p] || o.expr }); txt(p, x, y + 34, 18, '#2c2a33', 800); });
+cv.height; // final height
+const H = PY + 60 + Math.ceil(names.length / 5) * ph + 20;
+const img = g.getImageData(0, 0, 1600, H); cv.height = H; g.putImageData(img, 0, 0);
+document.title = ch.base; window.__done = true;
+</script></body></html>
