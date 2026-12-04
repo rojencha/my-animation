@@ -1,7 +1,7 @@
 // The cast roster for model sheets and the lineup: every cast file, its characters, deduplicated by base name
 // (variants such as "JAMES · AWAY" or "MAYA · SEATED" are the same character). Entries drawn by a custom draw()
 // (animals) are listed for the lineup but have no model sheet (they use no house face).
-export const CASTS = ['house', 'citylife', 'hug', 'birdtest', 'italy', 'japan', 'nepal'];
+export const CASTS = ['house', 'citylife', 'hug', 'birdtest', 'italy', 'japan', 'nepal', 'spring', 'summer', 'autumn', 'winter'];
 export const characters = async (key, { animals = false } = {}) => {
   const mod = await import(`./casts/${key}.js`), list = mod[key.toUpperCase()], title = mod.TITLE || key.toUpperCase();
   const seen = new Set(), out = [];

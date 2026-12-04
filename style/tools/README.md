@@ -48,3 +48,13 @@ VW=2400 node sheet_full.js lineup.html ../sheets/LINEUP.png
 ```bash
 node sheet_full.js 'cast.html?cast=citylife' ../sheets/citylife_cast.png
 ```
+
+## Seasonal casts + dress-up fabrics (SS26 / FW26)
+- `fabrics.js`: 32 dress-up textures, `FAB.<name>(cx, top, tw, T, accent)`, drawn inside any clip over any base colour.
+  Sheet: `node sheet_full.js fabrics.html ../sheets/FABRICS.png`.
+- `casts/wardrobe.js`: the garment builder. `person({ name, role, skin, expr, pose, outfit, hair, hat, glasses, prop, bag, back })`.
+  - `outfit`: `base [col, fab, accent]`, `neck` (crew/v/square/turtle/funnel/hood/collar/zip/buttons), `layer` (`kind` open/closed/vest/cape, `col`, `fab`, `lapel`, `collar`, `pocket`, `buttons`, `long` = a long coat), `scarf`, `chain`, `belt`, `hem`, `skirt`.
+  - `hairdo(style)`: crop, buzz, slick, sidepart, curtain, bob, long, ponytail, bun, lowbun, spacebuns, afro, puff, curls, twists, braids, twobraids, pixie, mullet, locs.
+  - `HATS`: beanie, bucket, cap, beret, earmuffs, headscarf, cowboy, trapper, sunhat, sunnies (on the head). `GLASSES`: oversized, cateye, round, rect.
+  - `BAGS`: net, tote, mini, sling, backpack. `PROPS`: icedCoffee, hotCup, phone, umbrella, bouquet, iceCream, bottle, camera, book, leaf, gift, cocoa, bracelets, mittens. `BACK`: skateboard, racket, yogamat.
+- Casts: `spring` (8), `summer` (7), `autumn` (8), `winter` (7) = 30 characters, each dressed in that season's street-style trends.

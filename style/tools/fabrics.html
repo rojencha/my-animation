@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#f3ece0}canvas{display:block}</style>
+</head><body><canvas id="c" width="1600" height="1600"></canvas>
+<script type="module">
+// The dress-up fabric sheet: every texture in fabrics.js on a torso swatch, grouped by the season it suits.
+import { useCtx, capsule, formShade, outlineHeavy } from './cast2d.js';
+import { FAB, FABRICS } from './fabrics.js';
+const cv = document.getElementById('c'), g = cv.getContext('2d'); useCtx(g);
+const F = 'Helvetica Neue, Arial, sans-serif', txt = (s, x, y, size, col, w, align = 'center') => { g.font = `${w} ${size}px ${F}`; g.fillStyle = col; g.textAlign = align; g.fillText(s, x, y); };
+const cols = 8, cw = 190, ch = 250, rows = Math.ceil(FABRICS.length / cols); cv.height = 170 + rows * ch + 30;
+g.fillStyle = '#f3ece0'; g.fillRect(0, 0, cv.width, cv.height);
+txt('DRESS-UP FABRICS', 60, 78, 46, '#2c2a33', 900, 'left');
+txt(`${FABRICS.length} textures · tools/fabrics.js · FAB.<name>(cx, top, tw, T, accent) · drawn over any base colour`, 62, 112, 18, '#6a6474', 500, 'left');
+const SEASON = { spring: '#6fb36a', summer: '#e8a33c', autumn: '#c96a3a', winter: '#4a78b8', all: '#8a8294' };
+g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.roundRect(40, 140, 1520, rows * ch + 20, 22); g.fill();
+FABRICS.forEach(([name, label, season, base, acc], i) => {
+  const x = 60 + (i % cols) * cw + cw / 2, y = 160 + Math.floor(i / cols) * ch, tw = 120, T = 150, top = y + 10;
+  capsule(x, top, tw, T); g.fillStyle = base; g.fill(); g.save(); capsule(x, top, tw, T); g.clip(); FAB[name](x, top, tw, T, acc); formShade(x - tw / 2, top, tw, T, 1.1, 0); g.restore(); outlineHeavy(() => capsule(x, top, tw, T), 100, 0.032);
+  txt(label, x, top + T + 34, 17, '#2c2a33', 800); g.fillStyle = SEASON[season]; g.beginPath(); g.roundRect(x - 34, top + T + 44, 68, 20, 10); g.fill(); txt(season.toUpperCase(), x, top + T + 59, 12, '#ffffff', 800);
+});
+window.__done = true;
+</script></body></html>
