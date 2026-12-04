@@ -161,12 +161,19 @@ const outlineHeavy = (pathFn, W, k = 0.034) => { pathFn(); ink(W * k); g.save();
 const figure = (cx, y0, W, o) => {
   const H = W * HEAD_HW, T = W * (o.torso ?? 0.95), L = W * (o.legs ?? 1.05), tw = W * (o.tw ?? 0.66), dir = o.dir ?? 1;
   const P = o.pose || {}, lean = ((P.lean ?? 3) * Math.PI) / 180;
-  const top = y0 - L - T + W * 0.1, hipY = top + T * 0.86;
+  // o.sit = hip height above the soles in head widths (0.85 W = a sofa seat for an adult): seated on a chair or sofa, knees out, shins down to the floor
+  const top = o.sit ? y0 - o.sit * W - T * 0.86 : y0 - L - T + W * 0.1, hipY = top + T * 0.86;
   // ground shadow
   if (!o.noGround) g.save(), g.filter = 'blur(6px)', g.beginPath(), g.ellipse(cx + W * 0.12, y0 + 3, W * 0.5, W * 0.08, 0, 0, TAU), g.fillStyle = 'rgba(40,25,30,0.3)', g.fill(), g.restore();
   // legs: thin sticks, one knee softly bent, hooked feet pointing the same way
   const st = P.step ?? 0.08;
-  for (const s of [-1, 1]) {
+  if (o.sit) for (const s of [-1, 1]) {   // seated, seen from the front: thighs come toward us (short, angled out), shins straight down
+    const hip = [cx + s * tw * 0.2, hipY], knee = [cx + s * tw * (0.64 + (s > 0 ? st : 0) * 0.6), hipY + W * 0.2], foot = [knee[0] - s * tw * 0.06 + (s > 0 ? st * W * 0.3 : 0), y0 - 3];
+    limb([hip, [(hip[0] + knee[0]) / 2, (hip[1] + knee[1]) / 2 + W * 0.01], knee], W); limb([knee, foot], W);
+    g.beginPath(); g.arc(...knee, W * 0.022, 0, TAU); g.fillStyle = INK; g.fill();
+    limb([foot, [foot[0] + dir * W * 0.1, foot[1] + 1]], W, 0.04);
+  }
+  else for (const s of [-1, 1]) {
     const hip = [cx + s * tw * 0.2, hipY], foot = [cx + s * W * 0.15 + (s > 0 ? st : -st * 0.3) * W, y0 - 3];
     const knee = [(hip[0] + foot[0]) / 2 + (s > 0 ? st * 0.9 : -0.02) * W * dir, (hip[1] + foot[1]) / 2];
     limb([hip, knee, foot], W); limb([foot, [foot[0] + dir * W * 0.1, foot[1] + 1]], W, 0.04);
