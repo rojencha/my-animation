@@ -1,0 +1,115 @@
+1
+00:00:03,660 --> 00:00:08,900
+[EAGLE] 100 feet, three and a half down, nine forward. Five percent.
+
+2
+00:00:09,320 --> 00:00:11,900
+[EAGLE] Quantity light.
+
+3
+00:00:12,940 --> 00:00:14,540
+[EAGLE] Okay, 75 feet. And it's looking good. Down a half, six forward.
+
+4
+00:00:14,540 --> 00:00:17,200
+[FLIGHT LOOP] Stand by for 60.  Roger.
+
+5
+00:00:17,280 --> 00:00:20,240
+[FLIGHT LOOP] 60. 60 seconds.
+
+6
+00:00:20,240 --> 00:00:22,060
+[HOUSTON] 60 seconds.
+
+7
+00:00:22,100 --> 00:00:24,900
+[EAGLE] Light's on.
+
+8
+00:00:25,800 --> 00:00:29,800
+[EAGLE] 60 feet, down two and a half.
+
+9
+00:00:30,100 --> 00:00:34,900
+[EAGLE] Two forward. Two forward. That's good.
+
+10
+00:00:35,400 --> 00:00:39,000
+[EAGLE] 40 feet, down two and a half. Picking up some dust.
+
+11
+00:00:39,360 --> 00:00:42,560
+[EAGLE] 30 feet, two and a half down. [unclear] shadow.
+
+12
+00:00:42,560 --> 00:00:43,360
+[FLIGHT LOOP] Stand by for 30.
+
+13
+00:00:43,360 --> 00:00:46,920
+[EAGLE] Four forward. Four forward. Drifting to the right a little.
+
+14
+00:00:46,920 --> 00:00:47,700
+[FLIGHT LOOP] 30. 30 seconds.
+
+15
+00:00:47,700 --> 00:00:49,500
+[EAGLE] 20 feet, down a half.
+
+16
+00:00:49,550 --> 00:00:54,600
+[HOUSTON + EAGLE] 30 seconds.  /  Drifting forward just a little bit; that's good.
+
+17
+00:00:58,000 --> 00:01:01,400
+[EAGLE] Contact light.
+
+18
+00:01:01,520 --> 00:01:05,100
+[EAGLE] Okay. Engine stop. ACA out of detent.
+
+19
+00:01:05,300 --> 00:01:08,600
+[EAGLE] Mode control, both auto. Descent engine command override, off.
+
+20
+00:01:08,740 --> 00:01:12,900
+[EAGLE] Engine arm, off. 413 is in.
+
+21
+00:01:13,520 --> 00:01:15,080
+[FLIGHT LOOP] We've had shutdown.
+
+22
+00:01:15,080 --> 00:01:16,940
+[HOUSTON] We copy you down, Eagle.
+
+23
+00:01:16,940 --> 00:01:17,440
+[FLIGHT LOOP] Okay, everybody, T1. Stand by for T1.
+
+24
+00:01:17,440 --> 00:01:23,700
+[EAGLE] Houston, Tranquility Base here. The Eagle has landed.
+
+25
+00:01:23,820 --> 00:01:27,000
+[HOUSTON] Roger, Tranquility. We copy you on the ground.
+
+26
+00:01:27,160 --> 00:01:29,040
+[HOUSTON] You got a bunch of guys about to turn blue.
+
+27
+00:01:29,080 --> 00:01:32,600
+[HOUSTON] We're breathing again. Thanks a lot.
+
+28
+00:01:34,320 --> 00:01:36,140
+[EAGLE] Thank you.
+
+29
+00:01:36,200 --> 00:01:40,000
+[HOUSTON] You're looking good here.

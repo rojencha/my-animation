@@ -1,0 +1,5 @@
+Film, mission audio and photographs: NASA (details in SOURCES.md). Unofficial film; NASA does not endorse it. No NASA insignia is used as a graphic.
+Fonts: Barlow, Barlow Condensed, IBM Plex Mono - SIL Open Font License 1.1 (fonts/OFL.txt), from the @fontsource packages.
+Music and sound effects: original, synthesized in mix.py with helpers from the Lemo-Opuscar library (https://github.com/lemomo-ai/lemo-opuscar).
+Visual style: "Live Countdown Split-screen" from the Lemo-Opuscar library, whose licence says films made with it belong to their maker, commercial films included.
+Radio wording checked against the Apollo Lunar Surface Journal (NASA).
