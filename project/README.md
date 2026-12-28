@@ -35,5 +35,4 @@ npx remotion render src/index.ts StyleTestShort out/test.mp4 --codec h264 --crf 
   - `sbs_sheet.py`: side-by-side sheets
   - `render_*_1080.sh`: chunked renders (set `REMOTION_TMP` and optionally `CHROME_PATH`)
 
-To start a new short, copy `src/videos/styletest/` (the current look), rename the component, register it in
-`Root.tsx`, and replace `story.ts` and the scene functions in `cast.ts` with your story.
+To start a new short, follow `../VIDEO.md` (copy `src/videos/balloon/`, the current look).

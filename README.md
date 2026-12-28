@@ -24,6 +24,7 @@ It works in steps:
 
 | Path | What it is |
 |---|---|
+| `VIDEO.md` | **Start here:** the recipe for making another short with the same look |
 | `SKILL.md` | The skill Claude follows: pipeline, user rules, look values, gotchas |
 | `CAST.md` | Character spec: lumpy gumdrop heads, brush-stroke outlines, faces with attitude, costumes, acting |
 | `SCENE.md` | Sets, light moods, grade, depth of field, **fast dynamic camera**, transitions, effects, **caption style** |
