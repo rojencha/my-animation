@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Toy train</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14171c; overflow: hidden; font: 13px/1.35 system-ui, sans-serif; color: #e8ebf0; }
+  #stage { position: fixed; inset: 0; display: grid; place-items: center; }
+  canvas { display: block; }
+  #panel { position: fixed; left: 12px; top: 12px; width: 210px; padding: 12px; border-radius: 10px; background: #1f242ce6; }
+  #panel label { display: flex; gap: 8px; padding: 2px 0; }
+  #panel label.off { color: #8b93a0; }
+  #panel input[type=range] { width: 100%; }
+  #panel button { font: inherit; padding: 4px 10px; }
+  #panel p { margin: 8px 0 0; color: #a4acb8; }
+  [hidden] { display: none !important; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="panel"></div>
+<script type="module">
+import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+
+// ============================================================ settings
+/** One switch per upgrade. All false = the toy version. */
+const settings = {
+  proceduralModeling: false,
+  displacement: false,
+  gpuInstancing: false,
+  pbrMaterials: false,
+  shadowMapping: false,
+  imageBasedLighting: false,
+  slopeMasking: false,
+  volumetricLight: false,
+  raymarchedSmoke: false,
+  gpuParticles: false,
+  proceduralDestruction: false,
+};
+/** An upgrade registers itself here: { apply(on), update(t) }. `apply` shows or hides its own objects and the toy
+ *  `layers` it replaces; it must be fully reversible. Flags without an entry are greyed out in the panel. */
+const upgrades = {};
+
+// ============================================================ constants (1 unit = 1 metre)
+const R = 230, SPEED = 27, FLOOR = -40, G = 9.81;
+const DROP_EVERY = 9;
+const LEN = 2 * Math.PI * R;
+const COL = {
+  red: "#e8201c", yellow: "#ffc400", blue: "#1f5bff", orange: "#f07818", darkOrange: "#c95a0c", green: "#3ddc3d",
+  darkGreen: "#17a83a", river: "#1f8bff", grey: "#98a0ae", white: "#ffffff", black: "#2a2d33", steel: "#d3d8e0",
+  log: "#c98544", sky: "#58b4ff",
+};
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
+/** fixed "random" number for a key, so nothing depends on Math.random() */
+const rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+// ============================================================ the track
+// The engine sits at the origin and drives towards +z. The circle's centre is at (R, 0, 0).
+// s = metres along the track, relative to the engine (negative = behind it).
+const place = (obj, s, y = 0) => {
+  const a = s / R;
+  obj.position.set(R - R * Math.cos(a), y, R * Math.sin(a));
+  obj.rotation.y = a;
+};
+
+// ============================================================ toy brick builder: merges coloured primitives
+class Bricks {
+  parts = [];
+  add(geo, color, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1]) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    g.deleteAttribute("uv");
+    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...pos),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(...scale)));
+    const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) c.toArray(a, i * 3);
+    g.setAttribute("color", new THREE.BufferAttribute(a, 3));
+    this.parts.push(g);
+    return this;
+  }
+  box(w, h, d, color, pos, rot) { return this.add(new THREE.BoxGeometry(w, h, d), color, pos, rot); }
+  cyl(r0, r1, h, color, pos, rot, seg = 20) { return this.add(new THREE.CylinderGeometry(r0, r1, h, seg), color, pos, rot); }
+  cone(r, h, color, pos, seg = 8, rot) { return this.add(new THREE.ConeGeometry(r, h, seg), color, pos, rot); }
+  ball(r, color, pos, scale) { return this.add(new THREE.SphereGeometry(r, 18, 12), color, pos, [0, 0, 0], scale); }
+  /** a square beam between two points */
+  beam(a, b, t, color) {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A);
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+    const e = new THREE.Euler().setFromQuaternion(q);
+    return this.add(new THREE.BoxGeometry(t, d.length(), t), color, A.add(B).multiplyScalar(0.5).toArray(), [e.x, e.y, e.z]);
+  }
+  geometry() { return mergeGeometries(this.parts); }
+  mesh() { return new THREE.Mesh(this.geometry(), toyMaterial); }
+}
+const toyMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+const ALONG = [Math.PI / 2, 0, 0], ACROSS = [0, 0, Math.PI / 2]; // cylinder axis along the track / across it
+
+// ============================================================ scene, camera, light
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+document.getElementById("stage").appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(COL.sky);
+const camera = new THREE.PerspectiveCamera(48, 9 / 16, 0.5, 2000);
+const ENGINE_FRONT = 6;
+camera.position.set(5.2, 6, ENGINE_FRONT + 22);
+camera.lookAt(2.7, 2.2, -8);
+const hemi = new THREE.HemisphereLight("#ffffff", "#cfd8c8", 2.3);
+const sun = new THREE.DirectionalLight("#ffffff", 1.6);
+sun.position.set(0.7, 1, 0.75);
+scene.add(hemi, sun);
+
+/** everything that moves past the train; its origin is the centre of the track circle */
+const world = new THREE.Group();
+world.position.set(R, 0, 0);
+scene.add(world);
+
+/** the toy objects by name, so an upgrade can hide exactly what it replaces */
+const layers = {};
+const layer = (name, parent) => { const g = new THREE.Group(); g.name = name; parent.add(g); return (layers[name] = g); };
+
+// ============================================================ landscape
+/** world-group position at metres `s` along the track and radius `r` from the circle's centre */
+const polar = (a, r, y) => [-Math.cos(a) * r, y, Math.sin(a) * r];
+{
+  const ground = new Bricks();
+  ground.cyl(1100, 1100, 2, COL.green, [0, FLOOR - 1, 0], undefined, 96);
+  ground.cyl(243, 243, 0.6, COL.river, [0, FLOOR, 0], undefined, 96);
+  ground.cyl(200, 200, 1.2, COL.green, [0, FLOOR, 0], undefined, 96); // the river is the ring left between the discs
+  layer("ground", world).add(ground.mesh());
+
+  const hills = new Bricks(), trees = new Bricks(), rocks = new Bricks(), clouds = new Bricks();
+  for (let i = 0; i < 44; i++) {
+    const a = ((i + 0.6 * rnd(i)) / 44) * Math.PI * 2;
+    hills.ball(1, i % 2 ? COL.green : "#33cc3a", polar(a, 292 + 34 * rnd(i + 50), FLOOR), [24 + 14 * rnd(i + 9), 18 + 15 * rnd(i + 70), 24 + 14 * rnd(i + 9)]);
+  }
+  for (let i = 0; i < 230; i++) {
+    const a = rnd(i + 200) * Math.PI * 2, outer = i % 3 > 0;
+    const p = polar(a, outer ? 247 + 26 * rnd(i + 500) : 120 + 48 * rnd(i + 500), FLOOR), h = 9 + 7 * rnd(i + 900);
+    trees.cyl(0.6, 0.6, 3, COL.log, [p[0], FLOOR + 1.5, p[2]], undefined, 6);
+    trees.cone(h * 0.28, h, COL.darkGreen, [p[0], FLOOR + 2.5 + h / 2, p[2]], 8);
+  }
+  for (let i = 0; i < 46; i++) {
+    const a = ((i + 0.5 * rnd(i + 20)) / 46) * Math.PI * 2, back = i % 2, h = (back ? 165 : 105) + 55 * rnd(i + 40);
+    rocks.cone(h * 0.55, h, back ? "#a9b1be" : COL.grey, polar(a, back ? 510 : 425, FLOOR + h / 2), 7, [0, rnd(i) * 6, 0]);
+  }
+  for (let i = 0; i < 22; i++) {
+    const a = ((i + 0.5 * rnd(i + 80)) / 22) * Math.PI * 2, r = 560, y = 135 + 70 * rnd(i + 30), k = 10 + 6 * rnd(i + 60);
+    for (let j = -2; j <= 2; j++) clouds.ball(k * (1.25 - 0.3 * Math.abs(j)), COL.white, polar(a + (j * k * 1.1) / r, r, y + (j % 2 ? 0 : 3)));
+  }
+  layer("hills", world).add(hills.mesh());
+  layer("trees", world).add(trees.mesh());
+  layer("mountains", world).add(rocks.mesh());
+  layer("clouds", world).add(clouds.mesh());
+}
+
+// ============================================================ the bridge: equal sections around the whole circle
+const SECTIONS = 120, SEC = LEN / SECTIONS;
+const sections = [];
+{
+  const b = new Bricks();
+  const at = (s, x, y) => { const a = s / R; return [R - (R - x) * Math.cos(a), y, (R - x) * Math.sin(a)]; };
+  const TOP = -1.3, half = (y) => 2.1 + (TOP - y) * 0.2; // legs spread towards the ground
+  for (const x of [-1.7, 1.7]) b.beam(at(-SEC / 2, x, -0.95), at(SEC / 2, x, -0.95), 0.7, COL.darkOrange);
+  for (const x of [-0.75, 0.75]) b.beam(at(-SEC / 2, x, -0.1), at(SEC / 2, x, -0.1), 0.2, COL.steel);
+  for (let i = 0; i < 10; i++) {
+    const s = (i + 0.5) * (SEC / 10) - SEC / 2;
+    b.box(4.8, 0.35, 0.65, i % 2 ? COL.orange : "#e06c12", at(s, 0, -0.4), [0, s / R, 0]);
+  }
+  const floors = [TOP, -11, -21, -31, FLOOR];
+  for (const s of [0]) { // one bent per section keeps the toy bridge airy
+    for (const side of [-1, 1]) b.beam(at(s, side * half(TOP), TOP), at(s, side * half(FLOOR), FLOOR), 0.8, COL.orange);
+    floors.forEach((y, i) => {
+      if (i < 4) b.beam(at(s, -half(y) - 0.5, y), at(s, half(y) + 0.5, y), 0.6, COL.darkOrange);
+      if (i > 0) b.beam(at(s, half(y), y), at(s, -half(floors[i - 1]), floors[i - 1]), 0.45, COL.darkOrange);
+    });
+  }
+  for (const y of floors.slice(1, 4)) for (const side of [-1, 1])
+    b.beam(at(-SEC / 2, side * half(y), y), at(SEC / 2, side * half(y), y), 0.4, COL.darkOrange);
+  const geo = b.geometry(), parent = layer("bridge", world);
+  for (let i = 0; i < SECTIONS; i++) {
+    const holder = new THREE.Group(), mesh = new THREE.Mesh(geo, toyMaterial);
+    place(holder, i * SEC);
+    holder.position.x -= R; // `place` is relative to the engine, the world group to the circle's centre
+    holder.add(mesh); parent.add(holder);
+    sections.push({ s: i * SEC, mesh, i });
+  }
+}
+
+// ============================================================ the train
+const wheels = (b, zs, r, color = COL.black) => {
+  for (const z of zs) for (const x of [-0.95, 0.95]) {
+    b.cyl(r, r, 0.3, color, [x, r, z], ACROSS);
+    b.cyl(r * 0.45, r * 0.45, 0.36, COL.yellow, [x, r, z], ACROSS);
+  }
+};
+const buildEngine = () => {
+  const b = new Bricks();
+  b.box(2.3, 0.5, 11, COL.black, [0, 1.25, 0]);
+  b.cyl(1.35, 1.35, 7.4, COL.red, [0, 2.8, 1.4], ALONG, 28);
+  b.cyl(1.42, 1.42, 0.5, COL.yellow, [0, 2.8, 5.2], ALONG, 28);
+  b.cyl(0.3, 0.3, 0.3, COL.red, [0, 2.8, 5.55], ALONG);
+  for (const z of [-0.6, 2.6]) b.cyl(1.4, 1.4, 0.22, COL.yellow, [0, 2.8, z], ALONG, 28);
+  b.cyl(0.42, 0.42, 1.5, COL.blue, [0, 4.7, 4.1]).cyl(0.85, 0.45, 0.8, COL.blue, [0, 5.6, 4.1]);
+  b.ball(0.65, COL.yellow, [0, 4.1, 1.7]);
+  b.box(0.7, 0.6, 0.5, COL.blue, [0, 4.35, 5.1]).ball(0.33, COL.white, [0, 4.35, 5.38]);
+  b.box(3, 2.7, 3, COL.blue, [0, 2.95, -3.8]).box(3.6, 0.35, 3.8, COL.yellow, [0, 4.5, -3.8]);
+  for (const x of [-1.52, 1.52]) b.box(0.06, 1, 1.4, COL.white, [x, 3.4, -3.8]);
+  for (const x of [-0.95, 0.95]) b.box(0.7, 0.7, 0.06, COL.white, [x, 3.75, -2.28]);
+  b.box(2.8, 0.45, 0.5, COL.yellow, [0, 1.25, 5.5]);
+  for (let i = -3; i <= 3; i++) b.beam([i * 0.34, 1.1, 5.6], [i * 0.36, 0.2, 6.5 - Math.abs(i) * 0.2], 0.2, COL.yellow);
+  wheels(b, [-3.9, -1.9, 0.1], 0.95, COL.red);
+  wheels(b, [2.6, 4.2], 0.55);
+  return b;
+};
+const flatbed = (b, L, color) => { b.box(2.7, 0.45, L - 0.6, color, [0, 1.25, 0]); wheels(b, [-L / 2 + 1.6, -L / 2 + 3, L / 2 - 3, L / 2 - 1.6], 0.5); return b; };
+const buildTender = () => {
+  const b = flatbed(new Bricks(), 8, COL.black).box(2.7, 1.8, 7.2, COL.blue, [0, 2.3, 0]).box(2.8, 0.25, 7.3, COL.yellow, [0, 3.2, 0]);
+  for (let i = 0; i < 24; i++) b.ball(0.55 + 0.2 * rnd(i), COL.black, [(rnd(i + 7) - 0.5) * 1.7, 3.3 + 0.35 * rnd(i + 3), (rnd(i + 13) - 0.5) * 5.8]);
+  return b;
+};
+const boxcar = (body, roof, door) => flatbed(new Bricks(), 12, COL.black).box(2.8, 2.5, 11, body, [0, 2.7, 0])
+  .box(3.1, 0.35, 11.4, roof, [0, 4.1, 0]).box(2.9, 1.9, 2.4, door, [0, 2.6, 0]);
+const buildLogCar = () => {
+  const b = flatbed(new Bricks(), 12, COL.yellow);
+  for (const [x, y] of [[-0.9, 1.95], [0, 1.95], [0.9, 1.95], [-0.45, 2.75], [0.45, 2.75], [0, 3.55]]) {
+    b.cyl(0.46, 0.46, 10.6, COL.log, [x, y, 0], ALONG, 12);
+    for (const z of [-5.32, 5.32]) b.cyl(0.36, 0.36, 0.05, "#f3cf96", [x, y, z], ALONG, 12);
+  }
+  for (const z of [-4, 4]) for (const x of [-1.45, 1.45]) b.box(0.2, 2.2, 0.2, COL.red, [x, 2.4, z]);
+  return b;
+};
+const buildTankCar = () => flatbed(new Bricks(), 12, COL.black).cyl(1.3, 1.3, 9.6, COL.orange, [0, 2.8, 0], ALONG, 24)
+  .ball(1.3, COL.orange, [0, 2.8, 4.8], [1, 1, 0.4]).ball(1.3, COL.orange, [0, 2.8, -4.8], [1, 1, 0.4])
+  .cyl(0.6, 0.6, 0.7, COL.yellow, [0, 4.3, 0]);
+const buildCaboose = () => boxcar(COL.red, COL.yellow, COL.white).box(2, 1.1, 2.6, COL.red, [0, 4.8, 0]).box(2.4, 0.25, 3, COL.yellow, [0, 5.4, 0]);
+
+const trainLayer = layer("train", scene);
+const PIVOT = 4; // metres from a car's middle to its front wheels: it tips around them
+const addCar = (bricks, s, length) => {
+  const holder = new THREE.Group(), pivot = new THREE.Group(), body = bricks.mesh();
+  pivot.position.z = PIVOT; body.position.z = -PIVOT;
+  pivot.add(body); holder.add(pivot); trainLayer.add(holder);
+  place(holder, s);
+  return { holder, pivot, s, rear: s - length / 2 };
+};
+const engine = addCar(buildEngine(), 0, 12);
+const tender = addCar(buildTender(), -11, 8);
+const freight = [buildLogCar(), boxcar(COL.green, COL.darkGreen, COL.yellow), buildTankCar(), boxcar(COL.blue, COL.white, COL.red), buildCaboose()]
+  .map((b, i) => addCar(b, -22 - 13 * i, 12));
+
+// ============================================================ the smoke: a row of growing white balls
+const PUFFS = 9, PUFF_EVERY = 0.32;
+const smokeLayer = layer("smoke", scene);
+const puffs = Array.from({ length: PUFFS }, () => {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshLambertMaterial({ color: COL.white }));
+  smokeLayer.add(m); return m;
+});
+
+// ============================================================ the story, all of it computed from the time t
+// Every 9 s the last freight car goes. After the fifth, the engine runs alone for 9 s and the story starts again.
+const STORY = DROP_EVERY * (freight.length + 1);
+const TIP = 0.9, GAP = 2.5; // seconds a car hangs on its front wheels; metres between the last car and the break
+/** where the bridge breaks, in metres relative to the engine, `u` seconds into the story */
+const breakLine = (u) => {
+  let rear = freight[freight.length - 1].rear;
+  for (let k = freight.length - 1, drop = DROP_EVERY; k >= 0; k--, drop += DROP_EVERY) {
+    const next = k > 0 ? freight[k - 1].rear : tender.rear;
+    rear += (next - freight[k].rear) * clamp01((u - drop + 0.35) / (TIP + 0.45));
+  }
+  return rear - GAP;
+};
+/** seconds since the break passed a point that is now `rel` metres from the engine (negative = still standing) */
+const brokenFor = (rel, u) => {
+  if (rel > breakLine(u)) return -1;
+  let lo = 0, hi = 12; // `back` seconds ago the point was SPEED * back metres further forward
+  if (rel + SPEED * hi < breakLine(u - hi)) return hi;
+  for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (rel + SPEED * m <= breakLine(u - m)) lo = m; else hi = m; }
+  return lo;
+};
+
+const pose = (t) => {
+  const u = ((t % STORY) + STORY) % STORY;
+  world.rotation.y = -(SPEED * t) / R;
+
+  for (const { s, mesh, i } of sections) {
+    let rel = (((s - SPEED * t) % LEN) + LEN) % LEN;
+    if (rel > LEN / 2) rel -= LEN;
+    const f = brokenFor(rel + SEC * 0.1, u);
+    mesh.visible = f < 3.6;
+    const k = Math.max(0, f);
+    mesh.position.set(0, -0.5 * G * k * k, 0);
+    mesh.rotation.set(-(0.12 + 0.2 * rnd(i)) * k * Math.min(1, k), 0, (rnd(i + 31) - 0.5) * 0.35 * k * k);
+  }
+
+  freight.forEach((c, k) => {
+    const f = u - DROP_EVERY * (freight.length - k); // seconds since this car started to go
+    const tip = smooth(f / TIP), fall = Math.max(0, f - TIP);
+    place(c.holder, c.s - 5 * fall - 4 * fall * fall);
+    c.pivot.position.y = -0.5 * G * fall * fall;
+    c.pivot.position.x = 4 * fall + 2 * fall * fall; // towards the inside of the curve, where the camera can see it
+    c.pivot.rotation.x = -(0.6 * tip + 0.85 * fall); // the rear goes down
+    c.pivot.rotation.z = -0.5 * fall;
+    c.holder.visible = c.pivot.position.y > FLOOR - 14;
+  });
+
+  const phase = (((t / PUFF_EVERY) % 1) + 1) % 1;
+  puffs.forEach((m, i) => {
+    const age = (i + phase) / PUFFS;
+    place(m, 4.1 - 21 * age, 6.3 + 9 * Math.pow(age, 0.85));
+    m.scale.setScalar((0.5 + 2.1 * age) * smooth((i + phase) * 1.5) * smooth((1 - age) * PUFFS));
+  });
+};
+
+// ============================================================ one entry point: same time + same settings = same picture
+const applied = {};
+function renderAt(t, flags = settings) {
+  for (const [name, up] of Object.entries(upgrades)) {
+    const on = !!flags[name];
+    if (applied[name] !== on) { up.apply(on); applied[name] = on; }
+  }
+  pose(t);
+  for (const [name, up] of Object.entries(upgrades)) if (flags[name]) up.update?.(t);
+  renderer.render(scene, camera);
+}
+
+const resize = () => {
+  const h = Math.min(innerHeight, (innerWidth * 16) / 9);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(Math.round((h * 9) / 16), Math.round(h));
+};
+addEventListener("resize", resize); resize();
+
+// ============================================================ clock and panel (H hides it, Space pauses)
+// index.html?t=9.5 opens paused at that time; &panel=0 hides the panel.
+const q = new URLSearchParams(location.search);
+const clock = { t: Number(q.get("t")) || 0, playing: !q.has("t") };
+const panel = document.getElementById("panel");
+panel.hidden = q.get("panel") === "0";
+const play = document.createElement("button"), read = document.createElement("span"), bar = document.createElement("input");
+Object.assign(bar, { type: "range", min: 0, max: STORY, step: 0.01, ariaLabel: "Time" });
+read.style.marginLeft = "10px";
+play.onclick = () => { clock.playing = !clock.playing; play.blur(); };
+bar.oninput = () => { clock.t = Number(bar.value); clock.playing = false; };
+panel.append(play, read, bar);
+for (const name of Object.keys(settings)) {
+  const label = document.createElement("label"), box = document.createElement("input");
+  Object.assign(box, { type: "checkbox", checked: settings[name], disabled: !upgrades[name] });
+  box.onchange = () => { settings[name] = box.checked; box.blur(); };
+  label.className = upgrades[name] ? "" : "off";
+  label.append(box, name.replace(/[A-Z]/g, (c) => " " + c.toLowerCase()).replace(/^./, (c) => c.toUpperCase()));
+  panel.append(label);
+}
+const note = document.createElement("p");
+note.textContent = "Grey upgrades are not built yet. Space: pause. H: hide.";
+panel.append(note);
+addEventListener("keydown", (e) => {
+  if (e.code === "Space") { e.preventDefault(); clock.playing = !clock.playing; }
+  if (e.key === "h" || e.key === "H") panel.hidden = !panel.hidden;
+});
+
+let last = performance.now();
+renderer.setAnimationLoop((now) => {
+  if (clock.playing) clock.t += Math.min(0.1, Math.max(0, now - last) / 1000);
+  last = now;
+  play.textContent = clock.playing ? "Pause" : "Play";
+  read.textContent = `${(clock.t % STORY).toFixed(2)} s`;
+  bar.value = clock.t % STORY;
+  renderAt(clock.t);
+});
+
+/** for the console and for rendering frames: train.settings, train.renderAt(9.5) */
+window.train = { settings, upgrades, layers, clock, renderAt, renderer, scene, camera };
+</script>
+</body>
+</html>
