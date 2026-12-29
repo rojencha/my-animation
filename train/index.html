@@ -34,7 +34,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 /** One switch per upgrade. All false = the toy version; finished upgrades start switched on. */
 const settings = {
   proceduralModeling: true,
-  displacement: false,
+  displacement: true,
   gpuInstancing: false,
   pbrMaterials: false,
   shadowMapping: false,
@@ -681,6 +681,187 @@ const pose = (t) => {
       for (const { toy, mesh } of standing) { mesh.visible = toy.visible; mesh.position.copy(toy.position); mesh.rotation.copy(toy.rotation); }
     },
   };
+}
+
+// ============================================================ upgrade 2: displacement
+// A flat grid is pushed up by a height map made in code. Across the map: metres from the track (d, + = outside the
+// curve). Along the map: once around the circle. The noise is read at real world positions, so both ends meet.
+/** the ground, for this and later upgrades: height(angle, d) in metres */
+const terrain = { D0: -228, D1: 420, W: 2048, H: 1024 };
+{
+  // ---------- noise
+  const perm = new Uint8Array(512);
+  { const p = [...Array(256).keys()]; for (let i = 255; i > 0; i--) { const j = Math.floor(rnd(i + 4000) * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) perm[i] = p[i & 255]; }
+  const GX = new Float64Array(256), GY = new Float64Array(256);
+  for (let i = 0; i < 256; i++) { GX[i] = Math.cos((i / 256) * Math.PI * 2) * 1.5; GY[i] = Math.sin((i / 256) * Math.PI * 2) * 1.5; }
+  /** gradient noise, about -1..1 */
+  const noise = (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, X = xi & 255, Y = yi & 255;
+    const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+    const a = perm[perm[X] + Y], b = perm[perm[X + 1] + Y], c = perm[perm[X] + Y + 1], d = perm[perm[X + 1] + Y + 1];
+    const p = GX[a] * fx + GY[a] * fy, q = GX[b] * (fx - 1) + GY[b] * fy, r = GX[c] * fx + GY[c] * (fy - 1), s = GX[d] * (fx - 1) + GY[d] * (fy - 1);
+    return p + (q - p) * u + (r + (s - r) * u - p - (q - p) * u) * v;
+  };
+  /** ridged multifractal: sharp crests, detail gathers on the ridges; about 0..1 */
+  const ridged = (x, y, octaves = 8) => {
+    let sum = 0, amp = 0.5, weight = 1;
+    for (let i = 0; i < octaves; i++) {
+      let n = 1 - Math.abs(noise(x, y)); n = n * n * weight;
+      sum += n * amp; weight = Math.min(1, n * 1.9); amp *= 0.5;
+      const t = 1.6 * x - 1.2 * y + 17.3; y = 1.2 * x + 1.6 * y - 9.1; x = t; // twice as fine, turned, so no grid shows
+    }
+    return sum;
+  };
+
+  // ---------- the height map
+  const { D0, D1, W, H } = terrain, data = new Float32Array(W * H);
+  const riverAt = (a) => -20.5 + 1.6 * Math.sin(5 * a) + 1.1 * Math.sin(11 * a + 2);
+  const RIVER_Y = -40.7;
+  for (let i = 0; i < W; i++) {
+    const a = (i / W) * Math.PI * 2, ca = -Math.cos(a), sa = Math.sin(a);
+    const bend = 3 * Math.sin(3 * a + 1) + 2.2 * Math.sin(8 * a); // the gorge wanders a little; the bridge feet (d = -11..11) stay on its floor
+    const river = riverAt(a);
+    for (let j = 0; j < H; j++) {
+      const d = D0 + ((j + 0.5) / H) * (D1 - D0), r = R + d, x = ca * r, z = sa * r;
+      const soft = noise(x * 0.012, z * 0.012), side = d - bend;
+      const wide = (side > 0 ? 24 : 42) + 6 * noise(x * 0.03 + 7, z * 0.03), e = Math.max(0, Math.abs(side) - wide);
+      let h = FLOOR;
+      const away = smooth((Math.abs(d) - 11) / 10);
+      if (away > 0) h += 0.9 * away * (noise(x * 0.11, z * 0.11) + 0.5 * noise(x * 0.27, z * 0.27));
+      if (e > 0) {
+        const mount = ridged(x * 0.0062 + 3.1, z * 0.0062 - 1.7), rock = ridged(x * 0.035, z * 0.035, 4) - 0.45;
+        const cliff = 1 - Math.exp(-e / 36);
+        h += cliff * (44 + 13 * soft) + rock * 13 * smooth(e / 14) * (1 - 0.6 * smooth(e / 160));
+        h += smooth((e - 8) / 170) * (mount * 150 - 24) * (1 + 0.25 * soft);
+        h += (FLOOR - 25 - h) * smooth((d - 330) / 85); // the outer rim sinks away; the far mountains stand behind it
+      }
+      const bank = Math.abs(d - river);
+      if (bank < 11) h -= 3.4 * (1 - smooth((bank - 7) / 4));
+      data[j * W + i] = h;
+    }
+  }
+  /** ground height at an angle around the circle (metres along the track / R) and d metres from the track */
+  terrain.height = (a, d) => {
+    const x = ((((a / (Math.PI * 2)) % 1) + 1) % 1) * W, y = Math.min(H - 1.001, Math.max(0, ((d - D0) / (D1 - D0)) * H - 0.5));
+    const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, i0 = i % W, i1 = (i + 1) % W;
+    const p = data[j * W + i0], q = data[j * W + i1], r = data[(j + 1) * W + i0], s = data[(j + 1) * W + i1];
+    return (p + (q - p) * fx) * (1 - fy) + (r + (s - r) * fx) * fy;
+  };
+  const map = new THREE.DataTexture(data, W, H, THREE.RedFormat, THREE.FloatType);
+  map.wrapS = THREE.RepeatWrapping;
+  const canFilter = renderer.extensions.has("OES_texture_float_linear");
+  if (canFilter) map.minFilter = map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  terrain.map = map;
+  /** GLSL for anything that needs the ground: groundHeight(angle, d) */
+  terrain.glsl = /* glsl */ `
+    uniform highp sampler2D heightMap;
+    float groundHeight(float a, float d) {
+      vec2 uv = vec2(a / 6.283185307 + ${(0.5 / W).toFixed(9)}, (d - (${D0.toFixed(1)})) / ${(D1 - D0).toFixed(1)});
+      ${canFilter ? "return textureLod(heightMap, uv, 0.0).r;" : `
+      vec2 p = uv * vec2(${W}.0, ${H}.0) - 0.5, f = fract(p); ivec2 i = ivec2(floor(p));
+      #define HM(X, Y) texelFetch(heightMap, ivec2((i.x + X + ${W}) % ${W}, clamp(i.y + Y, 0, ${H - 1})), 0).r
+      return mix(mix(HM(0, 0), HM(1, 0), f.x), mix(HM(0, 1), HM(1, 1), f.x), f.y);`}
+    }`;
+
+  // ---------- the grid: position = (angle, 0, d); the vertex shader lifts it and bends it round the curve
+  const material = new THREE.MeshLambertMaterial();
+  material.onBeforeCompile = (sh) => {
+    sh.uniforms.heightMap = { value: map };
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", `#include <common>\n${terrain.glsl}\nvarying vec3 vGround; varying vec3 vAlong; varying vec3 vOut; varying vec3 vUp;`)
+      .replace("#include <begin_vertex>", `
+        float ang = position.x, rad = ${R.toFixed(1)} + position.z, hgt = groundHeight(ang, position.z);
+        vec3 outward = vec3(-cos(ang), 0.0, sin(ang)), along = vec3(sin(ang), 0.0, cos(ang));
+        vec3 transformed = outward * rad + vec3(0.0, hgt, 0.0);
+        vGround = vec3(ang, hgt, position.z);
+        vAlong = normalMatrix * along; vOut = normalMatrix * outward; vUp = normalMatrix * vec3(0.0, 1.0, 0.0);`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", `#include <common>\n${terrain.glsl}\nvarying vec3 vGround; varying vec3 vAlong; varying vec3 vOut; varying vec3 vUp;`)
+      .replace("#include <color_fragment>", `
+        // slope from the height difference of neighbouring samples; far away the samples move apart, so nothing flickers
+        float rad = ${R.toFixed(1)} + vGround.z;
+        float step_ = clamp(length(vec2(length(fwidth(vGround.xz * vec2(rad, 1.0))))), 0.8, 14.0);
+        float ga = (groundHeight(vGround.x + step_ / rad, vGround.z) - groundHeight(vGround.x - step_ / rad, vGround.z)) / (2.0 * step_);
+        float gd = (groundHeight(vGround.x, vGround.z + step_) - groundHeight(vGround.x, vGround.z - step_)) / (2.0 * step_);
+        float upness = 1.0 / sqrt(1.0 + ga * ga + gd * gd);
+        vec3 toy = mix(grey, green, smoothstep(0.64, 0.68, upness));
+        toy = mix(toy, white, smoothstep(74.0, 76.0, vGround.y) * smoothstep(0.42, 0.5, upness));
+        diffuseColor.rgb = toy;`)
+      .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(normalize(vUp) - ga * normalize(vAlong) - gd * normalize(vOut)); vec3 nonPerturbedNormal = normal;")
+      .replace("void main() {", "uniform vec3 green; uniform vec3 grey; uniform vec3 white;\nvoid main() {");
+    sh.uniforms.green = { value: new THREE.Color(COL.green) };
+    sh.uniforms.grey = { value: new THREE.Color(COL.grey) };
+    sh.uniforms.white = { value: new THREE.Color(COL.white) };
+  };
+  const rows = []; // small steps in the gorge, bigger ones further out
+  for (let d = 0; d < D1 - 1; d += 1.1 + Math.max(0, d - 70) * 0.012) rows.push(d);
+  rows.push(D1 - 1);
+  for (let d = -1.1; d > D0 + 1; d -= 1.1 + Math.max(0, -d - 70) * 0.02) rows.unshift(d);
+  rows.unshift(D0 + 1);
+  const relief = layer("relief", world), SECTORS = 16, COLS = 80;
+  for (let k = 0; k < SECTORS; k++) { // sectors, so the ones behind the camera are never drawn
+    const pos = new Float32Array((COLS + 1) * rows.length * 3), idx = [];
+    const box = new THREE.Box3(), p = new THREE.Vector3();
+    rows.forEach((d, j) => {
+      for (let i = 0; i <= COLS; i++) {
+        const a = ((k + i / COLS) / SECTORS) * Math.PI * 2, n = j * (COLS + 1) + i;
+        pos.set([a, 0, d], n * 3);
+        if (i % 8 === 0) box.expandByPoint(p.set(-Math.cos(a) * (R + d), terrain.height(a, d), Math.sin(a) * (R + d)));
+        if (i < COLS && j < rows.length - 1) idx.push(n, n + COLS + 1, n + 1, n + 1, n + COLS + 1, n + COLS + 2);
+      }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(pos.length), 3));
+    g.setIndex(idx);
+    g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius += 15;
+    relief.add(new THREE.Mesh(g, material));
+  }
+  // the river in its bed, and the toy trees moved onto the new ground
+  {
+    const N = 720, pos = [], idx = [];
+    for (let i = 0; i <= N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      for (const k of [-1, 1]) pos.push(...polar(a, R + riverAt(a) + k * 11, RIVER_Y));
+      if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    layer("river", world).add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: COL.river, side: THREE.DoubleSide })));
+    const trees = new Bricks();
+    for (let i = 0; i < 420; i++) {
+      const a = rnd(i + 200) * Math.PI * 2, d = i % 3 ? 16 + 110 * rnd(i + 500) : -32 - 90 * rnd(i + 500), h = 9 + 7 * rnd(i + 900);
+      const y = terrain.height(a, d), slope = Math.hypot(terrain.height(a, d + 2) - terrain.height(a, d - 2), terrain.height(a + 2 / R, d) - terrain.height(a - 2 / R, d)) / 4;
+      if (slope > 0.85 || y > 70) continue;
+      const p = polar(a, R + d, y);
+      trees.cyl(0.6, 0.6, 4, COL.log, [p[0], y + 1, p[2]], undefined, 6).cone(h * 0.28, h, COL.darkGreen, [p[0], y + 2.5 + h / 2, p[2]], 8);
+    }
+    layer("treesOnRelief", world).add(trees.mesh());
+  }
+  // ---------- far mountains: a much larger ring that belongs to the scene, not to the moving world
+  {
+    const N = 420, M = 44, pos = [], col = [], idx = [], c = new THREE.Color();
+    for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
+      const a = ((i % N) / N) * Math.PI * 2, r = 700 + 900 * (j / M), x = -Math.cos(a) * r, z = Math.sin(a) * r;
+      const h = FLOOR - 20 + smooth(j / (M * 0.55)) * (ridged(x * 0.0021 + 11, z * 0.0021 + 5, 7) * 430 - 60) * (1 - 0.7 * smooth((j / M - 0.75) * 4));
+      pos.push(x, h, z);
+      c.set(h > 175 + 22 * noise(x * 0.012, z * 0.012) ? COL.white : "#a9b1be"); col.push(c.r, c.g, c.b);
+      if (i < N && j < M) { const n = j * (N + 1) + i; idx.push(n, n + N + 1, n + 1, n + 1, n + N + 1, n + N + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    const far = layer("farMountains", scene);
+    far.position.x = R; far.add(new THREE.Mesh(g, toyMaterial));
+  }
+  const apply = (on) => {
+    for (const n of ["ground", "hills", "mountains", "trees"]) layers[n].visible = !on;
+    layers.clouds.position.y = on ? 6 : 0; // clear of the new peaks
+    for (const n of ["relief", "river", "treesOnRelief", "farMountains"]) layers[n].visible = on;
+  };
+  apply(false);
+  upgrades.displacement = { apply };
 }
 
 // ============================================================ one entry point: same time + same settings = same picture
