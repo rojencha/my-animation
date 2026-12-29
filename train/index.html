@@ -39,7 +39,7 @@ const settings = {
   pbrMaterials: true,
   shadowMapping: true,
   imageBasedLighting: true,
-  slopeMasking: false,
+  slopeMasking: true,
   volumetricLight: false,
   raymarchedSmoke: false,
   gpuParticles: false,
@@ -1057,6 +1057,15 @@ const SURFACE_GLSL = /* glsl */ `
     float det = dot(dx, r1) * side;
     return normalize(abs(det) * n - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
   }`;
+/** upgrade 7 switches this on; every real material mixes snow in where its surface faces up */
+const snowOn = { value: 0 };
+const SNOW_GLSL = /* glsl */ `
+  uniform float snowOn;
+  const vec3 SNOW = vec3(0.80, 0.84, 0.90);
+  /** 0..1: how much snow lies here. up = normal.y, n = noise around 0.5, load = how much this part can hold (0 none, 1 full) */
+  float snowMask(float up, float n, float load, float patches) {
+    return snowOn * smoothstep(0.50, 0.72, up + 0.34 * (n - 0.5)) * smoothstep(0.85 - load, 1.15 - load, patches);
+  }`;
 /** what a part is made of */
 const KIND = { paint: 0, brass: 1, steel: 2, plank: 3, coal: 4, bark: 5, cut: 6, glass: 7, timber: 8, lamp: 9 };
 /** the real materials by name, for later upgrades (snow, shadows) */
@@ -1065,7 +1074,7 @@ const real = {};
   // ---------- the shared train and timber shader
   const MATERIALS_GLSL = /* glsl */ `
     vec3 mCol; float mRough, mMetal, mHeight; vec3 mGlow;
-    void surface(vec3 p, vec3 grain, vec3 base, float kind, float seed) {
+    void surface(vec3 p, vec3 grain, vec3 base, float kind, float seed, float up, float load) {
       float px = length(fwidth(p)); vec3 q = p + seed * 37.0;
       vec3 along = q - grain * dot(q, grain) * 0.955; // stretched along the grain
       mGlow = vec3(0.0); mMetal = 0.0; mHeight = 0.0; mCol = base; mRough = 0.6;
@@ -1104,15 +1113,23 @@ const real = {};
         wood = mix(wood, vec3(dot(wood, vec3(0.4, 0.45, 0.15))) * vec3(1.0, 0.96, 0.9), 0.25 + 0.55 * grey * n * 1.4);
         mCol = wood * vec3(0.74, 0.70, 0.66) * (0.6 + 0.75 * tone) * (0.75 + 0.5 * n) * (1.0 - 0.75 * crack); mRough = 0.86; mHeight = 0.010 * g - 0.012 * crack;
       } else { mCol = vec3(0.9); mGlow = vec3(1.0, 0.86, 0.62) * 3.2; mRough = 0.3; } // the headlight lens
+      if (snowOn > 0.5 && load > 0.0 && up > 0.3) {
+        vec3 w = kind > 7.5 ? q : p; // every beam has its own patches; on the cars they run on across the planks
+        float n = fbm(w * 7.0, px * 7.0, 4), lie = fbm(w * 1.3 + 21.0, px * 1.3, 4);
+        float s = snowMask(up, n, load, clamp((lie - 0.5) * 1.7 + 0.5 + 0.3 * (n - 0.5), 0.0, 1.0));
+        mCol = mix(mCol, SNOW * (0.86 + 0.24 * n), s); mRough = mix(mRough, 0.85, s); mMetal *= 1.0 - s;
+        mHeight = mix(mHeight, 0.02 + 0.03 * lie + 0.006 * n, s);
+      }
     }`;
   const MIX = { // where the shared surface goes into three's standard shader
-    color: "surface(vP, normalize(vGrain), vBase, vKind, vSeed); diffuseColor.rgb = mCol;",
+    color: "surface(vP, normalize(vGrain), vBase, vKind, vSeed, vUpward, vLoad); diffuseColor.rgb = mCol;",
     normal: "#include <normal_fragment_begin>\nnormal = relief(normal, -vViewPosition, mHeight, faceDirection);",
   };
   const patchSurface = (sh, vertex) => {
-    const VARY = "varying vec3 vP; varying vec3 vGrain; varying vec3 vBase; flat varying float vKind; flat varying float vSeed;";
+    const VARY = "varying vec3 vP; varying vec3 vGrain; varying vec3 vBase; flat varying float vKind; flat varying float vSeed; varying float vUpward; flat varying float vLoad;";
+    sh.uniforms.snowOn = snowOn;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${VARY}\n${vertex.head}`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${vertex.main}`);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${VARY}\n${SURFACE_GLSL}\n${MATERIALS_GLSL}`)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${VARY}\n${SURFACE_GLSL}\n${SNOW_GLSL}\n${MATERIALS_GLSL}`)
       .replace("#include <color_fragment>", MIX.color)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mRough;")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = mMetal;")
@@ -1121,15 +1138,16 @@ const real = {};
   };
   real.train = new THREE.MeshStandardMaterial();
   real.train.onBeforeCompile = (sh) => patchSurface(sh, {
-    head: "attribute vec3 grain; attribute vec3 realColor; attribute vec2 kindSeed;",
-    main: "vP = position; vGrain = grain; vBase = realColor; vKind = kindSeed.x; vSeed = kindSeed.y;",
+    head: "attribute vec3 grain; attribute vec3 realColor; attribute vec3 kindSeed;",
+    main: "vP = position; vGrain = grain; vBase = realColor; vKind = kindSeed.x; vSeed = kindSeed.y; vLoad = kindSeed.z; vUpward = normal.y;", // the car's own up: snow stays on a car that tips
   });
   real.timber = new THREE.MeshStandardMaterial();
   real.timber.onBeforeCompile = (sh) => patchSurface(sh, { // unit box x instance size = metres; the grain runs along the beam (z)
     head: "",
     main: `vec3 size = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
       vP = position * size; vGrain = vec3(0.0, 0.0, 1.0); vSeed = fract(float(gl_InstanceID) * 0.61803 + instanceMatrix[3].y * 0.137);
-      bool rail = instanceColor.b > instanceColor.r * 0.6; vKind = rail ? ${KIND.steel}.0 : ${KIND.timber}.0; vBase = vec3(0.42, 0.42, 0.43);`,
+      bool rail = instanceColor.b > instanceColor.r * 0.6; vKind = rail ? ${KIND.steel}.0 : ${KIND.timber}.0; vBase = vec3(0.42, 0.42, 0.43);
+      vLoad = rail ? 0.0 : 0.72; vUpward = (mat3(instanceMatrix) * (normal / size)).y;`,
   });
 
   // ---------- from toy colour to real material, part by part
@@ -1165,6 +1183,13 @@ const real = {};
     caboose: (n, x, y) => running(n, x, y) || (n === "red" ? [K.plank, "#6a2219"] : n === "yellow" ? [K.plank, "#3b3732"] : n === "white" ? (y > 4.3 ? [K.glass, "#ffffff"] : [K.plank, "#a0988a"]) : common[n] || FRAME),
     bridge: (n) => (n === "steel" ? STEEL : RAW),
   };
+  /** how much snow a part holds: wheels and rods shake it off, the hot boiler melts it */
+  const LOAD = {
+    engine: (kind, x, y, z) => (z < -2.3 ? (y > 3.9 ? 0.7 : 0.12) : y > 2.05 ? 0.10 : kind === KIND.steel ? 0.1 : 0.85),
+    drivers: () => 0, gear: () => 0,
+    car: (kind, x, y) => (y < 0.9 ? 0 : kind === KIND.coal ? 0.62 : kind === KIND.bark ? 0.8 : 0.9),
+    bridge: (kind) => (kind === KIND.steel ? 0 : 0.72),
+  };
   const swaps = []; // [mesh, toy material, real material]
   const dressed = new Set();
   const dressPart = (mesh, rule) => {
@@ -1172,14 +1197,15 @@ const real = {};
     swaps.push([mesh, mesh.material, real.train]);
     if (dressed.has(geo)) return;
     dressed.add(geo);
-    const n = geo.attributes.position.count, col = new Float32Array(n * 3), ks = new Float32Array(n * 2), c = new THREE.Color();
+    const n = geo.attributes.position.count, col = new Float32Array(n * 3), ks = new Float32Array(n * 3), c = new THREE.Color();
     let i = 0;
     geo.userData.parts.forEach((p, k) => {
       const [kind, hex] = RULES[rule](family(p.color), ...p.middle);
+      const load = kind === KIND.glass || kind === KIND.lamp ? 0 : (LOAD[rule] || LOAD.car)(kind, ...p.middle);
       c.set(hex);
-      for (let e = i + p.count; i < e; i++) { c.toArray(col, i * 3); ks[i * 2] = kind; ks[i * 2 + 1] = rnd(k + 0.37); }
+      for (let e = i + p.count; i < e; i++) { c.toArray(col, i * 3); ks.set([kind, rnd(k + 0.37), load], i * 3); }
     });
-    geo.setAttribute("realColor", new THREE.BufferAttribute(col, 3)); geo.setAttribute("kindSeed", new THREE.BufferAttribute(ks, 2));
+    geo.setAttribute("realColor", new THREE.BufferAttribute(col, 3)); geo.setAttribute("kindSeed", new THREE.BufferAttribute(ks, 3));
   };
   const cars = [[engine, "engine"], [tender, "tender"], ...freight.map((c, i) => [c, ["logs", "green", "tank", "blue", "caboose"][i]])];
   for (const [car, rule] of cars) car.pivot.traverse((m) => {
@@ -1210,10 +1236,14 @@ const real = {};
       gCol = mix(gCol, gravel, isGravel); gHeight = mix(gHeight, 0.10 * fine, isGravel);
       float snow = smoothstep(70.0, 86.0, p.y + 26.0 * (mid - 0.5) + 16.0 * (big - 0.5)) * smoothstep(0.50, 0.66, up + 0.25 * (mid - 0.5));
       gCol = mix(gCol, vec3(0.70, 0.73, 0.77) * (0.82 + 0.3 * mid), snow); gRough = mix(gRough, 0.8, snow); gHeight = mix(gHeight, 0.12 * mid, snow);
+      if (snowOn > 0.5) {
+        float lie = smoothstep(-40.9, -40.1, p.y) * snowMask(up, 0.6 * mid + 0.4 * fine, 0.8, clamp(0.55 * mid + 0.45 * big + 0.12, 0.0, 1.0));
+        gCol = mix(gCol, SNOW * (0.84 + 0.22 * mid + 0.06 * fine), lie); gRough = mix(gRough, 0.85, lie); gHeight = mix(gHeight, 0.33 + 0.55 * mid + 0.03 * fine, lie); // about level with the rock, so the edge has no step
+      }
     }`;
   real.ground.onBeforeCompile = (sh) => {
-    terrain.patch(sh);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${SURFACE_GLSL}\n${GROUND_GLSL}`)
+    terrain.patch(sh); sh.uniforms.snowOn = snowOn;
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${SURFACE_GLSL}\n${SNOW_GLSL}\n${GROUND_GLSL}`)
       .replace("diffuseColor.rgb = toy;", `
         vec3 gp = vec3(-cos(vGround.x) * rad, vGround.y, sin(vGround.x) * rad);
         ground(gp, upness, length(vec2(length(fwidth(vGround.xz * vec2(rad, 1.0))), fwidth(vGround.y))));
@@ -1224,13 +1254,15 @@ const real = {};
   layers.relief.traverse((m) => { if (m.isMesh) swaps.push([m, m.material, real.ground]); });
   real.far = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   real.far.onBeforeCompile = (sh) => {
+    sh.uniforms.snowOn = snowOn;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP = position;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vP;\n${SURFACE_GLSL}`)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vP;\n${SURFACE_GLSL}\n${SNOW_GLSL}`)
       .replace("#include <color_fragment>", `
         float px = length(fwidth(vP)), mid = fbm(vP * 0.03, px * 0.03, 5);
         vec3 fn = normalize(cross(dFdx(vP), dFdy(vP)));
         float snow = smoothstep(95.0, 150.0, vP.y + 90.0 * (mid - 0.5)) * smoothstep(0.35, 0.6, abs(fn.y) + 0.5 * (mid - 0.5));
-        diffuseColor.rgb = mix(vec3(0.20, 0.205, 0.22) * (0.6 + 0.8 * mid), vec3(0.72, 0.76, 0.82), snow);`)
+        diffuseColor.rgb = mix(vec3(0.20, 0.205, 0.22) * (0.6 + 0.8 * mid), vec3(0.72, 0.76, 0.82), snow);
+        if (snowOn > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, SNOW * (0.85 + 0.3 * mid), snowMask(abs(fn.y), mid, 1.0, 1.0));`)
       .replace("#include <normal_fragment_maps>", "normal = relief(normal, -vViewPosition, 16.0 * mid, 1.0);");
   };
   layers.farMountains.traverse((m) => { if (m.isMesh) swaps.push([m, m.material, real.far]); });
@@ -1238,7 +1270,16 @@ const real = {};
   // ---------- pines and water
   real.trees = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.92 });
   real.trees.onBeforeCompile = (sh) => {
-    forestPatch(sh);
+    forestPatch(sh); sh.uniforms.snowOn = snowOn;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vTree; varying float vUpward;")
+      .replace("float girth =", "vTree = position * tree.z + shade * 50.0; vUpward = normal.y;\n        float girth =");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vTree; varying float vUpward;\n${SURFACE_GLSL}\n${SNOW_GLSL}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        if (snowOn > 0.5 && vColor.g > vColor.r) { // branches slope steeply, so they count as flatter than they are
+          float px = length(fwidth(vTree)), n = fbm(vTree * vec3(1.1, 2.4, 1.1), px * 1.6, 4), big = fbm(vTree * 0.35, px * 0.35, 3);
+          float s = snowMask(vUpward + 0.12, n, 0.42, clamp(0.5 + 1.5 * (n - 0.5) + 0.9 * (big - 0.5), 0.0, 1.0));
+          diffuseColor.rgb = mix(diffuseColor.rgb * 0.8, SNOW * (0.75 + 0.3 * n), s * 0.88);
+        }`);
     sh.vertexShader = sh.vertexShader.replace("if (vColor.g > vColor.r) vColor.rgb *=", `float inner = color.g / ${new THREE.Color(COL.darkGreen).g.toFixed(4)};
       vColor.rgb = color.g > color.r ? mix(vec3(0.030, 0.058, 0.034), vec3(0.085, 0.105, 0.040), shade) * inner * inner : vec3(0.11, 0.075, 0.05);
       if (false) vColor.rgb *=`);
@@ -1375,6 +1416,10 @@ const real = {};
   };
   upgrades.imageBasedLighting.apply(false);
 }
+
+// ============================================================ upgrade 7: slope masking
+// Snow lies on every surface that faces up. The mask sits in the shaders of upgrade 4, so it needs the real materials.
+upgrades.slopeMasking = { apply(on) { snowOn.value = on ? 1 : 0; } };
 
 // ============================================================ one entry point: same time + same settings = same picture
 const applied = {};
