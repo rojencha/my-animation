@@ -36,7 +36,7 @@ const settings = {
   proceduralModeling: true,
   displacement: true,
   gpuInstancing: true,
-  pbrMaterials: false,
+  pbrMaterials: true,
   shadowMapping: false,
   imageBasedLighting: false,
   slopeMasking: false,
@@ -75,14 +75,23 @@ const place = (obj, s, y = 0) => {
 // ============================================================ toy brick builder: merges coloured primitives
 class Bricks {
   parts = [];
+  info = []; // per part: toy colour, vertex count, middle
   add(geo, color, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1]) {
     const g = geo.index ? geo.toNonIndexed() : geo;
     g.deleteAttribute("uv");
+    g.computeBoundingBox(); // the grain runs along a part's longest side
+    const size = g.boundingBox.getSize(new THREE.Vector3()).toArray(), axis = size.indexOf(Math.max(...size));
+    const grain = new THREE.Vector3().setComponent(axis, 1).applyEuler(new THREE.Euler(...rot));
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...pos),
       new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(...scale)));
     const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) c.toArray(a, i * 3);
     g.setAttribute("color", new THREE.BufferAttribute(a, 3));
+    const along = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) grain.toArray(along, i * 3);
+    g.setAttribute("grain", new THREE.BufferAttribute(along, 3));
+    g.computeBoundingBox();
+    this.info.push({ color: c.toArray(), count: n, middle: g.boundingBox.getCenter(new THREE.Vector3()).toArray() });
     this.parts.push(g);
     return this;
   }
@@ -97,7 +106,7 @@ class Bricks {
     const e = new THREE.Euler().setFromQuaternion(q);
     return this.add(new THREE.BoxGeometry(t, d.length(), t), color, A.add(B).multiplyScalar(0.5).toArray(), [e.x, e.y, e.z]);
   }
-  geometry() { return mergeGeometries(this.parts); }
+  geometry() { const g = mergeGeometries(this.parts); g.userData.parts = this.info; return g; }
   mesh() { return new THREE.Mesh(this.geometry(), toyMaterial); }
 }
 const toyMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -353,7 +362,7 @@ const pose = (t) => {
     return b.geometry();
   })();
   const addAxle = (body, geo, z, r) => {
-    const m = new THREE.Mesh(geo, toyMaterial); m.position.set(0, r, z); body.add(m); spinners.push({ obj: m, r }); return m;
+    const m = new THREE.Mesh(geo, toyMaterial); m.position.set(0, r, z); m.userData.part = "gear"; body.add(m); spinners.push({ obj: m, r }); return m;
   };
   /** a four-wheel truck: side frames, springs, axle boxes */
   const truck = (b, z) => {
@@ -479,7 +488,8 @@ const pose = (t) => {
       spoked(b, x, DRIVE_R, 14, COL.red, phase, true);
       b.cyl(0.075, 0.075, 0.42, COL.steel, [x * 1.24, Math.cos(phase) * CRANK, Math.sin(phase) * CRANK], ACROSS, 10);
     }
-    return addAxle(engineBody, b.geometry(), z, DRIVE_R);
+    const axle = addAxle(engineBody, b.geometry(), z, DRIVE_R);
+    axle.userData.part = "drivers"; return axle;
   });
   const rods = [-1, 1].map((k) => {
     const span = DRIVE_Z[2] - DRIVE_Z[0], side = new Bricks().box(0.07, 0.13, span, COL.steel);
@@ -488,6 +498,7 @@ const pose = (t) => {
     const head = new Bricks().box(0.2, 0.3, 0.32, COL.yellow, [0.05 * k, 0, 0]).cyl(0.045, 0.045, 1.0, COL.steel, [0.1 * k, 0, 0.6], ALONG, 8);
     const r = { k, side: side.mesh(), main: main.mesh(), head: head.mesh() };
     engineBody.add(r.side, r.main, r.head);
+    for (const m of [r.side, r.main, r.head]) m.userData.part = "gear";
     return r;
   });
   const poseRods = (t) => {
@@ -686,6 +697,8 @@ const pose = (t) => {
 // ============================================================ upgrade 2: displacement
 // A flat grid is pushed up by a height map made in code. Across the map: metres from the track (d, + = outside the
 // curve). Along the map: once around the circle. The noise is read at real world positions, so both ends meet.
+/** plants the instanced pines; set by upgrade 3, reused by the real materials */
+let forestPatch;
 /** the ground, for this and later upgrades: height(angle, d) in metres */
 const terrain = { D0: -228, D1: 420, W: 2048, H: 1024 };
 {
@@ -766,7 +779,7 @@ const terrain = { D0: -228, D1: 420, W: 2048, H: 1024 };
 
   // ---------- the grid: position = (angle, 0, d); the vertex shader lifts it and bends it round the curve
   const material = new THREE.MeshLambertMaterial();
-  material.onBeforeCompile = (sh) => {
+  material.onBeforeCompile = terrain.patch = (sh) => {
     sh.uniforms.heightMap = { value: map };
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>\n${terrain.glsl}\nvarying vec3 vGround; varying vec3 vAlong; varying vec3 vOut; varying vec3 vUp;`)
@@ -945,7 +958,7 @@ const terrain = { D0: -228, D1: 420, W: 2048, H: 1024 };
   // ---------- one material: the vertex shader scales, turns and plants every tree on the height map
   const flat = { value: 0 };
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  material.onBeforeCompile = (sh) => {
+  material.onBeforeCompile = forestPatch = (sh) => {
     sh.uniforms.heightMap = { value: terrain.map }; sh.uniforms.flatGround = flat;
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>\n${terrain.glsl}\nattribute vec4 tree; attribute float shade; uniform float flatGround;`)
@@ -997,6 +1010,252 @@ const terrain = { D0: -228, D1: 420, W: 2048, H: 1024 };
   };
   apply(false);
   upgrades.gpuInstancing = { apply, total, update(t) { flat.value = layers.relief.visible ? 0 : 1; sort(t); }, drawn: () => kinds.map((k) => k.geo.instanceCount) };
+}
+
+// ============================================================ upgrade 4: PBR materials
+// No image files: every surface gets its colour, roughness, metalness and relief from 3D noise in the shader.
+/** GLSL shared by all real materials: noise that fades out before it gets smaller than a pixel, and relief from a height */
+const SURFACE_GLSL = /* glsl */ `
+  float hash1(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+  float noise3(vec3 p) {
+    vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash1(i), hash1(i + vec3(1, 0, 0)), f.x), mix(hash1(i + vec3(0, 1, 0)), hash1(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(hash1(i + vec3(0, 0, 1)), hash1(i + vec3(1, 0, 1)), f.x), mix(hash1(i + vec3(0, 1, 1)), hash1(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }
+  /** 0..1, average 0.5; octaves finer than the pixel turn into their average */
+  float fbm(vec3 p, float px, int octaves) {
+    float sum = 0.0, amp = 0.5, all = 0.0;
+    for (int i = 0; i < octaves; i++) { sum += amp * mix(noise3(p), 0.5, smoothstep(0.3, 0.9, px)); all += amp; amp *= 0.5; p = p * 2.03 + 11.7; px *= 2.03; }
+    return sum / all;
+  }
+  /** bends a normal by a height h in metres; vp = view-space position */
+  vec3 relief(vec3 n, vec3 vp, float h, float side) {
+    vec3 dx = dFdx(vp), dy = dFdy(vp), r1 = cross(dy, n), r2 = cross(n, dx);
+    float det = dot(dx, r1) * side;
+    return normalize(abs(det) * n - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+  }`;
+/** what a part is made of */
+const KIND = { paint: 0, brass: 1, steel: 2, plank: 3, coal: 4, bark: 5, cut: 6, glass: 7, timber: 8, lamp: 9 };
+/** the real materials by name, for later upgrades (snow, shadows) */
+const real = {};
+{
+  // ---------- the shared train and timber shader
+  const MATERIALS_GLSL = /* glsl */ `
+    vec3 mCol; float mRough, mMetal, mHeight; vec3 mGlow;
+    void surface(vec3 p, vec3 grain, vec3 base, float kind, float seed) {
+      float px = length(fwidth(p)); vec3 q = p + seed * 37.0;
+      vec3 along = q - grain * dot(q, grain) * 0.955; // stretched along the grain
+      mGlow = vec3(0.0); mMetal = 0.0; mHeight = 0.0; mCol = base; mRough = 0.6;
+      if (kind < 0.5) { // painted steel: soot, worn patches, a little rust
+        float n = fbm(q * 2.3, px * 2.3, 5), fine = fbm(q * 19.0, px * 19.0, 3), soot = smoothstep(0.42, 0.72, fbm(q * vec3(1.6, 0.5, 1.6) + 5.0, px * 1.6, 4));
+        float chips = fbm(q * 11.0, px * 11.0, 4), worn = smoothstep(0.66, 0.72, 0.42 * n + 0.62 * chips), rust = smoothstep(0.60, 0.76, 0.4 * n + 0.62 * fbm(q * 7.0 + 9.0, px * 7.0, 4));
+        mCol = mix(base * (0.8 + 0.5 * n), vec3(0.012, 0.011, 0.010), soot * 0.55);
+        mCol = mix(mCol, vec3(0.10, 0.045, 0.022), rust * 0.6);
+        mCol = mix(mCol, vec3(0.22, 0.21, 0.20), worn * 0.6); mMetal = worn * 0.75;
+        mRough = clamp(0.30 + 0.42 * n * (0.6 + soot) + 0.25 * rust - 0.1 * worn, 0.3, 0.72);
+        mHeight = 0.0011 * fine + 0.0022 * n - 0.0012 * worn;
+      } else if (kind < 1.5) { // brass
+        float n = fbm(q * 5.0, px * 5.0, 5), dull = smoothstep(0.48, 0.7, n);
+        mCol = mix(vec3(0.83, 0.56, 0.22), vec3(0.32, 0.20, 0.09), dull * 0.7); mMetal = 1.0; mRough = 0.2 + 0.32 * dull; mHeight = 0.0008 * n;
+      } else if (kind < 2.5) { // bare steel
+        float n = fbm(q * 8.0, px * 8.0, 4), rust = smoothstep(0.56, 0.68, fbm(q * 3.0, px * 3.0, 4));
+        mCol = mix(base * (0.75 + 0.5 * n), vec3(0.20, 0.09, 0.045), rust * 0.6); mMetal = 1.0 - rust * 0.5; mRough = 0.28 + 0.22 * n + 0.3 * rust; mHeight = 0.0006 * n;
+      } else if (kind < 3.5) { // painted planks, weathered back to the wood
+        float g = fbm(along * 26.0, px * 26.0, 4), n = fbm(q * 1.7, px * 1.7, 4);
+        float bare = smoothstep(0.56, 0.70, 0.55 * n + 0.5 * g + 0.10 * (hash1(vec3(seed * 91.0)) - 0.5)), dust = smoothstep(2.4, 1.2, p.y) * 0.35;
+        vec3 wood = mix(vec3(0.17, 0.14, 0.115), vec3(0.30, 0.26, 0.21), g);
+        mCol = mix(base * (0.62 + 0.6 * g) * (0.8 + 0.4 * hash1(vec3(seed * 53.0, 1.0, 2.0))), wood, bare * 0.75);
+        mCol = mix(mCol, vec3(0.16, 0.13, 0.10), dust * n * 1.4); mRough = 0.72 + 0.2 * bare; mHeight = 0.006 * g;
+      } else if (kind < 4.5) { // coal
+        float n = fbm(q * 9.0, px * 9.0, 4); mCol = vec3(0.014, 0.014, 0.016) * (0.6 + n); mRough = 0.24 + 0.55 * n; mHeight = 0.03 * n;
+      } else if (kind < 5.5) { // bark: deep furrows along the log
+        vec3 b = q - grain * dot(q, grain) * 0.8; float f = fbm(b * 9.0, px * 9.0, 5), furrow = smoothstep(0.36, 0.62, f);
+        mCol = mix(vec3(0.035, 0.022, 0.015), vec3(0.20, 0.135, 0.09), furrow) * (0.7 + 0.6 * hash1(vec3(seed * 71.0))); mRough = 0.95; mHeight = 0.05 * f;
+      } else if (kind < 6.5) { // cut wood
+        float n = fbm(q * 30.0, px * 30.0, 3); mCol = base * (0.75 + 0.5 * n); mRough = 0.85; mHeight = 0.002 * n;
+      } else if (kind < 7.5) { mCol = vec3(0.02, 0.025, 0.03); mRough = 0.08; // glass
+      } else if (kind < 8.5) { // raw timber: every beam has its own shade
+        float g = fbm(along * 27.0, px * 27.0, 4), n = fbm(q * 0.9, px * 0.9, 4), tone = hash1(vec3(seed * 61.0, 3.0, 7.0)), grey = hash1(vec3(seed * 29.0, 5.0, 1.0));
+        float crack = smoothstep(0.36, 0.27, fbm((along + 40.0) * 7.0, px * 7.0, 3));
+        vec3 wood = mix(vec3(0.115, 0.075, 0.046), vec3(0.34, 0.245, 0.16), g);
+        wood = mix(wood, vec3(dot(wood, vec3(0.4, 0.45, 0.15))) * vec3(1.0, 0.96, 0.9), 0.25 + 0.55 * grey * n * 1.4);
+        mCol = wood * vec3(0.74, 0.70, 0.66) * (0.6 + 0.75 * tone) * (0.75 + 0.5 * n) * (1.0 - 0.75 * crack); mRough = 0.86; mHeight = 0.010 * g - 0.012 * crack;
+      } else { mCol = vec3(0.9); mGlow = vec3(1.0, 0.86, 0.62) * 3.2; mRough = 0.3; } // the headlight lens
+    }`;
+  const MIX = { // where the shared surface goes into three's standard shader
+    color: "surface(vP, normalize(vGrain), vBase, vKind, vSeed); diffuseColor.rgb = mCol;",
+    normal: "#include <normal_fragment_begin>\nnormal = relief(normal, -vViewPosition, mHeight, faceDirection);",
+  };
+  const patchSurface = (sh, vertex) => {
+    const VARY = "varying vec3 vP; varying vec3 vGrain; varying vec3 vBase; flat varying float vKind; flat varying float vSeed;";
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${VARY}\n${vertex.head}`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${vertex.main}`);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${VARY}\n${SURFACE_GLSL}\n${MATERIALS_GLSL}`)
+      .replace("#include <color_fragment>", MIX.color)
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mRough;")
+      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = mMetal;")
+      .replace("#include <normal_fragment_begin>", MIX.normal)
+      .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += mGlow;");
+  };
+  real.train = new THREE.MeshStandardMaterial();
+  real.train.onBeforeCompile = (sh) => patchSurface(sh, {
+    head: "attribute vec3 grain; attribute vec3 realColor; attribute vec2 kindSeed;",
+    main: "vP = position; vGrain = grain; vBase = realColor; vKind = kindSeed.x; vSeed = kindSeed.y;",
+  });
+  real.timber = new THREE.MeshStandardMaterial();
+  real.timber.onBeforeCompile = (sh) => patchSurface(sh, { // unit box x instance size = metres; the grain runs along the beam (z)
+    head: "",
+    main: `vec3 size = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+      vP = position * size; vGrain = vec3(0.0, 0.0, 1.0); vSeed = fract(float(gl_InstanceID) * 0.61803 + instanceMatrix[3].y * 0.137);
+      bool rail = instanceColor.b > instanceColor.r * 0.6; vKind = rail ? ${KIND.steel}.0 : ${KIND.timber}.0; vBase = vec3(0.42, 0.42, 0.43);`,
+  });
+
+  // ---------- from toy colour to real material, part by part
+  const FAMILIES = Object.entries({ red: COL.red, yellow: COL.yellow, blue: COL.blue, orange: COL.orange, green: COL.green, darkGreen: COL.darkGreen,
+    white: COL.white, black: COL.black, steel: COL.steel, log: COL.log, cut: "#f3cf96",
+    red2: "#c81a17", yellow2: "#dca800", blue2: "#1a4edb", green2: "#2fc234", orange2: "#dc6b12", log2: "#b57636", cut2: "#dca763" }).map(([n, c]) => [n.replace("2", ""), new THREE.Color(c)]);
+  const family = (c) => FAMILIES.reduce((best, [n, f]) => { const d = (f.r - c[0]) ** 2 + (f.g - c[1]) ** 2 + (f.b - c[2]) ** 2; return d < best[1] ? [n, d] : best; }, ["", 9])[0];
+  const K = KIND, IRON = [K.paint, "#1b1c1f"], FRAME = [K.paint, "#141517"], STEEL = [K.steel, "#85878a"], BRASS = [K.brass, "#ffffff"], RAW = [K.timber, "#ffffff"];
+  const OXIDE = [K.paint, "#5a1812"], CUT = [K.cut, "#b98a55"];
+  const common = { black: FRAME, steel: STEEL, log: RAW, cut: CUT, white: [K.glass, "#ffffff"], yellow: BRASS };
+  /** rules: (family, x, y, z of the part's middle) -> [kind, colour] */
+  const running = (n, x, y) => (y < 0.8 && n === "yellow" ? FRAME : null); // springs and axle boxes
+  const RULES = {
+    engine(n, x, y, z) {
+      if (n === "white") return z > 5 ? [K.lamp, "#ffffff"] : [K.paint, "#b8b4a8"];
+      if (n === "yellow") {
+        if (y < 1.45 && z > 5.4) return OXIDE; // beam and cowcatcher
+        if (z > 5.08 && y > 1.6 && y < 3.86) return [K.paint, "#77797c"]; // smokebox door: graphite grey
+        if (z < -2.3) return y > 3.95 ? [K.paint, "#232427"] : [K.plank, "#4a1a12"]; // cab roof, window frames
+        return y < 1.4 ? FRAME : BRASS;
+      }
+      if (n === "blue") return z < -2.3 ? [K.plank, "#451611"] : IRON;
+      if (n === "red") return z > 5.2 ? STEEL : IRON;
+      return common[n] || IRON;
+    },
+    drivers: (n) => (n === "red" ? OXIDE : common[n] || FRAME),
+    gear: (n) => (n === "steel" ? STEEL : n === "yellow" ? STEEL : FRAME),
+    tender: (n, x, y) => running(n, x, y) || (n === "black" && y > 1.9 ? [K.coal, "#ffffff"] : n === "blue" ? IRON : common[n] || IRON),
+    logs: (n, x, y) => running(n, x, y) || (n === "log" ? [K.bark, "#ffffff"] : n === "yellow" ? (y < 1.18 ? FRAME : RAW) : n === "red" ? RAW : common[n] || FRAME),
+    green: (n, x, y) => running(n, x, y) || (n === "darkGreen" ? [K.plank, "#3a3731"] : n === "green" ? [K.plank, "#5b6442"] : n === "yellow" ? [K.plank, "#87703f"] : common[n] || FRAME),
+    tank: (n, x, y) => running(n, x, y) || (n === "orange" ? [K.paint, "#3f2a20"] : n === "yellow" ? [K.paint, "#2a2725"] : n === "red" ? STEEL : common[n] || FRAME),
+    blue: (n, x, y) => running(n, x, y) || (n === "blue" ? [K.plank, "#43525f"] : n === "white" ? [K.plank, "#4a4742"] : n === "red" ? [K.plank, "#5f2f22"] : common[n] || FRAME),
+    caboose: (n, x, y) => running(n, x, y) || (n === "red" ? [K.plank, "#6a2219"] : n === "yellow" ? [K.plank, "#3b3732"] : n === "white" ? (y > 4.3 ? [K.glass, "#ffffff"] : [K.plank, "#a0988a"]) : common[n] || FRAME),
+    bridge: (n) => (n === "steel" ? STEEL : RAW),
+  };
+  const swaps = []; // [mesh, toy material, real material]
+  const dressed = new Set();
+  const dressPart = (mesh, rule) => {
+    const geo = mesh.geometry;
+    swaps.push([mesh, mesh.material, real.train]);
+    if (dressed.has(geo)) return;
+    dressed.add(geo);
+    const n = geo.attributes.position.count, col = new Float32Array(n * 3), ks = new Float32Array(n * 2), c = new THREE.Color();
+    let i = 0;
+    geo.userData.parts.forEach((p, k) => {
+      const [kind, hex] = RULES[rule](family(p.color), ...p.middle);
+      c.set(hex);
+      for (let e = i + p.count; i < e; i++) { c.toArray(col, i * 3); ks[i * 2] = kind; ks[i * 2 + 1] = rnd(k + 0.37); }
+    });
+    geo.setAttribute("realColor", new THREE.BufferAttribute(col, 3)); geo.setAttribute("kindSeed", new THREE.BufferAttribute(ks, 2));
+  };
+  const cars = [[engine, "engine"], [tender, "tender"], ...freight.map((c, i) => [c, ["logs", "green", "tank", "blue", "caboose"][i]])];
+  for (const [car, rule] of cars) car.pivot.traverse((m) => {
+    if (m.isMesh) dressPart(m, m.userData.part || rule);
+  });
+  layers.bridge.traverse((m) => { if (m.isMesh) dressPart(m, "bridge"); });
+  layers.trestle.traverse((m) => { if (m.isMesh) swaps.push([m, m.material, real.timber]); });
+
+  // ---------- the ground: layered rock, dry grass, old snow
+  real.ground = new THREE.MeshStandardMaterial();
+  const GROUND_GLSL = /* glsl */ `
+    vec3 gCol; float gRough, gHeight;
+    void ground(vec3 p, float up, float px) {
+      float big = fbm(p * 0.035, px * 0.035, 4), mid = fbm(p * 0.33 + 3.0, px * 0.33, 5), fine = fbm(p * 2.4, px * 2.4, 4);
+      // layers in the rock, tilted and warped
+      float y = p.y + 0.09 * p.x + 13.0 * big + 3.0 * mid;
+      float thick = fbm(vec3(p.x * 0.012, y * 0.16, p.z * 0.012), px * 0.16, 3), thin = fbm(vec3(p.x * 0.05, y * 0.85, p.z * 0.05), px * 0.85, 3);
+      float seam = smoothstep(0.30, 0.52, 0.6 * thin + 0.4 * thick); // 0 in the cracks between layers
+      vec3 rock = mix(vec3(0.085, 0.080, 0.080), vec3(0.255, 0.230, 0.200), 0.55 * smoothstep(0.3, 0.7, thick) + 0.45 * mid);
+      rock *= (0.55 + 0.45 * seam) * (0.65 + 0.7 * fine);
+      vec3 grass = mix(vec3(0.125, 0.115, 0.045), vec3(0.265, 0.205, 0.09), smoothstep(0.3, 0.7, mid)) * (0.6 + 0.8 * fine) * (0.75 + 0.5 * big);
+      grass = mix(grass, vec3(0.15, 0.125, 0.10) * (0.6 + 0.8 * fine), smoothstep(0.55, 0.68, fbm(p * 0.14 + 7.0, px * 0.14, 4)) * 0.8); // bare earth
+      vec3 gravel = vec3(0.21, 0.195, 0.175) * (0.45 + 1.1 * fine);
+      float isGrass = smoothstep(0.66, 0.80, up + 0.22 * (mid - 0.5) + 0.12 * (fine - 0.5));
+      float isGravel = smoothstep(-39.6, -40.3, p.y + 0.8 * (mid - 0.5));
+      gCol = mix(rock, grass, isGrass); gRough = mix(0.82, 0.96, isGrass);
+      gHeight = mix(0.42 * seam + 0.9 * mid + 0.16 * fine, 0.22 * mid + 0.07 * fine, isGrass);
+      gCol = mix(gCol, gravel, isGravel); gHeight = mix(gHeight, 0.10 * fine, isGravel);
+      float snow = smoothstep(70.0, 86.0, p.y + 26.0 * (mid - 0.5) + 16.0 * (big - 0.5)) * smoothstep(0.50, 0.66, up + 0.25 * (mid - 0.5));
+      gCol = mix(gCol, vec3(0.70, 0.73, 0.77) * (0.82 + 0.3 * mid), snow); gRough = mix(gRough, 0.8, snow); gHeight = mix(gHeight, 0.12 * mid, snow);
+    }`;
+  real.ground.onBeforeCompile = (sh) => {
+    terrain.patch(sh);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${SURFACE_GLSL}\n${GROUND_GLSL}`)
+      .replace("diffuseColor.rgb = toy;", `
+        vec3 gp = vec3(-cos(vGround.x) * rad, vGround.y, sin(vGround.x) * rad);
+        ground(gp, upness, length(vec2(length(fwidth(vGround.xz * vec2(rad, 1.0))), fwidth(vGround.y))));
+        diffuseColor.rgb = gCol;`)
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = gRough;")
+      .replace("#include <normal_fragment_maps>", "normal = relief(normal, -vViewPosition, gHeight, 1.0);");
+  };
+  layers.relief.traverse((m) => { if (m.isMesh) swaps.push([m, m.material, real.ground]); });
+  real.far = new THREE.MeshStandardMaterial({ roughness: 0.95 });
+  real.far.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP = position;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vP;\n${SURFACE_GLSL}`)
+      .replace("#include <color_fragment>", `
+        float px = length(fwidth(vP)), mid = fbm(vP * 0.03, px * 0.03, 5);
+        vec3 fn = normalize(cross(dFdx(vP), dFdy(vP)));
+        float snow = smoothstep(95.0, 150.0, vP.y + 90.0 * (mid - 0.5)) * smoothstep(0.35, 0.6, abs(fn.y) + 0.5 * (mid - 0.5));
+        diffuseColor.rgb = mix(vec3(0.20, 0.205, 0.22) * (0.6 + 0.8 * mid), vec3(0.72, 0.76, 0.82), snow);`)
+      .replace("#include <normal_fragment_maps>", "normal = relief(normal, -vViewPosition, 16.0 * mid, 1.0);");
+  };
+  layers.farMountains.traverse((m) => { if (m.isMesh) swaps.push([m, m.material, real.far]); });
+
+  // ---------- pines and water
+  real.trees = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.92 });
+  real.trees.onBeforeCompile = (sh) => {
+    forestPatch(sh);
+    sh.vertexShader = sh.vertexShader.replace("if (vColor.g > vColor.r) vColor.rgb *=", `float inner = color.g / ${new THREE.Color(COL.darkGreen).g.toFixed(4)};
+      vColor.rgb = color.g > color.r ? mix(vec3(0.030, 0.058, 0.034), vec3(0.085, 0.105, 0.040), shade) * inner * inner : vec3(0.11, 0.075, 0.05);
+      if (false) vColor.rgb *=`);
+  };
+  layers.forest.traverse((m) => { if (m.isMesh) swaps.push([m, m.material, real.trees]); });
+  const clock4 = { value: 0 };
+  real.water = new THREE.MeshStandardMaterial({ color: "#16333a", roughness: 0.12, side: THREE.DoubleSide });
+  real.water.onBeforeCompile = (sh) => {
+    sh.uniforms.time = clock4;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP = position;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vP; uniform float time;\n${SURFACE_GLSL}`)
+      .replace("#include <normal_fragment_maps>", `
+        float ang = atan(vP.z, -vP.x) * ${R.toFixed(1)}, px = length(fwidth(vP.xz));
+        vec3 flow = vec3(ang * 0.35 - time * 1.1, length(vP.xz) * 0.9, time * 0.5);
+        normal = relief(normal, -vViewPosition, 0.22 * fbm(flow, px * 0.9, 4), 1.0);`);
+  };
+  layers.river.traverse((m) => { if (m.isMesh) swaps.push([m, m.material, real.water]); });
+
+  // ---------- light: one sun from the front left, a soft sky (as a small gradient, so metal has something to reflect)
+  const sky = new THREE.Scene(), dome = new THREE.SphereGeometry(10, 32, 24), dc = [];
+  for (let i = 0; i < dome.attributes.position.count; i++) {
+    const y = dome.attributes.position.getY(i) / 10, c = new THREE.Color();
+    if (y > 0) c.setRGB(0.95, 1.0, 1.06).lerp(new THREE.Color(0.30, 0.46, 0.80), Math.pow(y, 0.55)); else c.setRGB(0.16, 0.15, 0.125).lerp(new THREE.Color(0.08, 0.08, 0.07), -y);
+    dc.push(c.r, c.g, c.b);
+  }
+  dome.setAttribute("color", new THREE.Float32BufferAttribute(dc, 3));
+  sky.add(new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const pmrem = new THREE.PMREMGenerator(renderer), softSky = pmrem.fromScene(sky, 0, 0.1, 100).texture;
+  pmrem.dispose();
+  const toyLight = { sun: sun.position.clone(), background: scene.background };
+  const apply = (on) => {
+    for (const [mesh, toy, fine] of swaps) mesh.material = on ? fine : toy;
+    renderer.toneMapping = on ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    renderer.toneMappingExposure = 1;
+    scene.environment = on ? softSky : null; scene.environmentIntensity = 0.75;
+    scene.background = on ? new THREE.Color("#8fb0cf") : toyLight.background;
+    if (on) sun.position.set(-0.75, 0.8, 0.8); else sun.position.copy(toyLight.sun);
+    sun.color.set(on ? "#fff1dc" : "#ffffff"); sun.intensity = on ? 4.2 : 1.6; hemi.intensity = on ? 0.35 : 2.3;
+  };
+  upgrades.pbrMaterials = { apply, update(t) { clock4.value = t; } };
 }
 
 // ============================================================ one entry point: same time + same settings = same picture
