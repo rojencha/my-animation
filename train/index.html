@@ -37,7 +37,7 @@ const settings = {
   displacement: true,
   gpuInstancing: true,
   pbrMaterials: true,
-  shadowMapping: false,
+  shadowMapping: true,
   imageBasedLighting: false,
   slopeMasking: false,
   volumetricLight: false,
@@ -125,6 +125,14 @@ const hemi = new THREE.HemisphereLight("#ffffff", "#cfd8c8", 2.3);
 const sun = new THREE.DirectionalLight("#ffffff", 1.6);
 sun.position.set(0.7, 1, 0.75);
 scene.add(hemi, sun);
+/** the light without shadows; upgrades 4 and 5 share it */
+const daylight = { direction: sun.position.clone(), hemi: hemi.intensity, environment: 0.75 };
+/** where shadows are drawn: pines around this point are kept even behind the camera */
+const casters = { centre: null };
+// shadows fade out at the edge of their map instead of stopping at a line, and their soft edge gets 12 samples instead of 5
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \(\s*texture\( shadowMap, vec3[\s\S]*?\) \* 0\.2;/,
+  "shadow = 0.0;\nfor ( int i = 0; i < 12; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 12, phi ) * radius, shadowCoord.z ) ) / 12.0;").replace("return mix( 1.0, shadow, shadowIntensity );",
+  "vec2 rim = min( shadowCoord.xy, 1.0 - shadowCoord.xy );\nreturn mix( 1.0, shadow, shadowIntensity * smoothstep( 0.0, 0.07, min( rim.x, rim.y ) ) );");
 
 /** everything that moves past the train; its origin is the centre of the track circle */
 const world = new THREE.Group();
@@ -783,6 +791,7 @@ const terrain = { D0: -228, D1: 420, W: 2048, H: 1024 };
     sh.uniforms.heightMap = { value: map };
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>\n${terrain.glsl}\nvarying vec3 vGround; varying vec3 vAlong; varying vec3 vOut; varying vec3 vUp;`)
+      .replace("#include <beginnormal_vertex>", "vec3 objectNormal = vec3(0.0, 1.0, 0.0);")
       .replace("#include <begin_vertex>", `
         float ang = position.x, rad = ${R.toFixed(1)} + position.z, hgt = groundHeight(ang, position.z);
         vec3 outward = vec3(-cos(ang), 0.0, sin(ang)), along = vec3(sin(ang), 0.0, cos(ang));
@@ -994,7 +1003,8 @@ const terrain = { D0: -228, D1: 420, W: 2048, H: 1024 };
       const a = list[i] - turn, r = R + list[i + 1];
       const x = R - Math.cos(a) * r - camera.position.x, z = Math.sin(a) * r - camera.position.z;
       const depth = x * fx + z * fz;
-      if (depth < -MARGIN || Math.abs(x * fz - z * fx) > Math.max(0, depth) * spread + MARGIN) continue;
+      const casts = casters.centre && Math.hypot(x + camera.position.x - casters.centre.x, z + camera.position.z - casters.centre.z) < 110;
+      if (!casts && (depth < -MARGIN || Math.abs(x * fz - z * fx) > Math.max(0, depth) * spread + MARGIN)) continue;
       const k = x * x + z * z < NEAR * NEAR ? 0 : 1, j = n[k]++, { tree, shade } = kinds[k];
       tree.array[j * 4] = list[i]; tree.array[j * 4 + 1] = list[i + 1]; tree.array[j * 4 + 2] = list[i + 2]; tree.array[j * 4 + 3] = list[i + 3];
       shade.array[j] = list[i + 4];
@@ -1250,12 +1260,55 @@ const real = {};
     for (const [mesh, toy, fine] of swaps) mesh.material = on ? fine : toy;
     renderer.toneMapping = on ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
     renderer.toneMappingExposure = 1;
-    scene.environment = on ? softSky : null; scene.environmentIntensity = 0.75;
+    scene.environment = on ? softSky : null; scene.environmentIntensity = daylight.environment;
     scene.background = on ? new THREE.Color("#8fb0cf") : toyLight.background;
     if (on) sun.position.set(-0.75, 0.8, 0.8); else sun.position.copy(toyLight.sun);
     sun.color.set(on ? "#fff1dc" : "#ffffff"); sun.intensity = on ? 4.2 : 1.6; hemi.intensity = on ? 0.35 : 2.3;
+    daylight.direction.copy(sun.position); daylight.hemi = hemi.intensity;
   };
   upgrades.pbrMaterials = { apply, update(t) { clock4.value = t; } };
+}
+
+// ============================================================ upgrade 5: shadow mapping
+// One 4096 x 4096 map seen from the sun, fitted to the 130 m around the train: about 3 cm per texel.
+{
+  const HALF = 65, AWAY = 260, CENTRE = new THREE.Vector3(14, -14, -34); // the train and the visible part of the bridge
+  Object.assign(sun.shadow.camera, { left: -HALF, right: HALF, top: HALF, bottom: -HALF, near: 1, far: AWAY + 160 });
+  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.radius = 2.2; sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.05;
+  renderer.shadowMap.enabled = true; // costs nothing until the sun casts
+  renderer.shadowMap.type = THREE.PCFShadowMap; // soft edges
+  scene.add(sun.target);
+
+  // smoke, clouds and the far mountains stay out of it
+  for (const name of ["train", "ground", "hills", "trees", "mountains", "bridge", "trestle", "relief", "river", "treesOnRelief", "forest"]) {
+    layers[name].traverse((m) => { if (m.isMesh) { m.receiveShadow = true; m.castShadow = name !== "river" && name !== "ground"; } });
+  }
+  // the ground and the pines are shaped in their vertex shaders, so the sun needs the same shapes
+  const relief = new THREE.MeshDepthMaterial();
+  relief.onBeforeCompile = (sh) => terrain.patch(sh);
+  layers.relief.traverse((m) => { if (m.isMesh) m.customDepthMaterial = relief; });
+  const pines = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+  pines.onBeforeCompile = (sh) => {
+    forestPatch(sh);
+    sh.vertexShader = sh.vertexShader.replace("float girth =", "float tc = cos(tree.w), ts = sin(tree.w); mat3 turn = mat3(tc, 0.0, ts, 0.0, 1.0, 0.0, -ts, 0.0, tc);\n        float girth =");
+  };
+  layers.forest.traverse((m) => { if (m.isMesh) m.customDepthMaterial = pines; });
+
+  upgrades.shadowMapping = {
+    apply(on) {
+      sun.castShadow = on;
+      casters.centre = on ? CENTRE : null;
+      if (on) return;
+      sun.position.copy(daylight.direction); sun.target.position.set(0, 0, 0);
+      hemi.intensity = daylight.hemi; scene.environmentIntensity = daylight.environment;
+    },
+    update() {
+      sun.target.position.copy(CENTRE);
+      sun.position.copy(daylight.direction).normalize().multiplyScalar(AWAY).add(CENTRE);
+      hemi.intensity = daylight.hemi * 0.6; scene.environmentIntensity = daylight.environment * 0.6; // less sky light, so shadows read
+    },
+  };
 }
 
 // ============================================================ one entry point: same time + same settings = same picture
