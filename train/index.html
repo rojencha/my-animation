@@ -35,7 +35,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 const settings = {
   proceduralModeling: true,
   displacement: true,
-  gpuInstancing: false,
+  gpuInstancing: true,
   pbrMaterials: false,
   shadowMapping: false,
   imageBasedLighting: false,
@@ -752,7 +752,7 @@ const terrain = { D0: -228, D1: 420, W: 2048, H: 1024 };
   const canFilter = renderer.extensions.has("OES_texture_float_linear");
   if (canFilter) map.minFilter = map.magFilter = THREE.LinearFilter;
   map.needsUpdate = true;
-  terrain.map = map;
+  Object.assign(terrain, { map, noise, riverAt });
   /** GLSL for anything that needs the ground: groundHeight(angle, d) */
   terrain.glsl = /* glsl */ `
     uniform highp sampler2D heightMap;
@@ -862,6 +862,141 @@ const terrain = { D0: -228, D1: 420, W: 2048, H: 1024 };
   };
   apply(false);
   upgrades.displacement = { apply };
+}
+
+// ============================================================ upgrade 3: GPU instancing
+// 9,000 pines from two models: single drooping branches closer than 175 m, a simple shape beyond. One draw call each.
+{
+  const COUNT = 9000, NEAR = 175, MARGIN = 25;
+  // ---------- where they stand: angle, metres from the track, height, rotation, shade
+  const list = [];
+  for (let n = 0; list.length < COUNT * 5 && n < 400000; n++) {
+    const k = n * 5 + 20000, a = rnd(k) * Math.PI * 2, d = -200 + 500 * rnd(k + 1), r = R + d;
+    if (rnd(k + 2) > r / 460) continue; // the same density near the centre as further out
+    if (Math.abs(d) < 15 || Math.abs(d - terrain.riverAt(a)) < 14) continue; // not in the bridge, not in the river
+    const x = -Math.cos(a) * r, z = Math.sin(a) * r, y = terrain.height(a, d);
+    const group = terrain.noise(x * 0.017 + 40, z * 0.017) + 0.5 * terrain.noise(x * 0.05, z * 0.05 + 9); // groups and clearings
+    if (group < -0.12 + 0.5 * (rnd(k + 3) - 0.5)) continue;
+    if (y > 72 + 22 * rnd(k + 4)) continue; // the tree line
+    const slope = Math.hypot(terrain.height(a, d + 1.5) - terrain.height(a, d - 1.5), terrain.height(a + 1.5 / r, d) - terrain.height(a - 1.5 / r, d)) / 3;
+    if (slope > Math.tan((50 * Math.PI) / 180)) continue;
+    const low = smooth((y - 25) / 60); // shorter towards the tree line
+    list.push(a, d, 8 + 14 * Math.pow(rnd(k + 5.5), 1.3) * (1 - 0.6 * low), rnd(k + 6.5) * Math.PI * 2, rnd(k + 7.5));
+  }
+  const total = list.length / 5;
+
+  // ---------- the two models, both 1 unit tall
+  const model = (build) => {
+    const pos = [], nor = [], col = [];
+    const tri = (a, b, c, shade) => {
+      for (const p of [a, b, c]) {
+        pos.push(...p);
+        const n = new THREE.Vector3(p[0], 0.13, p[2]).normalize(); nor.push(n.x, n.y, n.z); // round shading, no paper look
+        const s = typeof shade === "function" ? shade(p) : shade; col.push(...s);
+      }
+    };
+    build(tri);
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    return g;
+  };
+  const leaf = new THREE.Color(COL.darkGreen), bark = new THREE.Color(COL.log).toArray();
+  const green = (k) => [leaf.r * k, leaf.g * k, leaf.b * k];
+  const trunk = (tri, sides, top) => {
+    for (let i = 0; i < sides; i++) {
+      const p = (k, r, y) => { const a = (k / sides) * Math.PI * 2; return [Math.cos(a) * r, y, Math.sin(a) * r]; };
+      tri(p(i, 0.018, -0.12), p(i + 1, 0.018, -0.12), p(i, 0.003, top), bark); tri(p(i + 1, 0.018, -0.12), p(i + 1, 0.003, top), p(i, 0.003, top), bark);
+    }
+  };
+  const reach = (y) => 0.185 * Math.pow(1 - y, 0.8) + 0.006; // branch length at a height
+  const fine = model((tri) => {
+    trunk(tri, 6, 0.72);
+    const WHORLS = 17; let n = 0;
+    for (let w = 0; w < WHORLS; w++) {
+      const y0 = 0.13 + 0.83 * Math.pow(w / (WHORLS - 1), 0.9), branches = w > 13 ? 5 : 8;
+      for (let b = 0; b < branches; b++) {
+        n++;
+        const a = ((b + 0.5 * (w % 2) + 0.5 * (rnd(n + 60) - 0.5)) / branches) * Math.PI * 2, y = y0 + 0.02 * (rnd(n + 90) - 0.5);
+        const L = reach(y) * (0.78 + 0.4 * rnd(n + 30)), wide = L * 0.3 + 0.004, c = Math.cos(a), s = Math.sin(a);
+        /** along the branch, sideways, up */
+        const at = (u, v, h) => [c * u - s * v, h, s * u + c * v];
+        const root = at(0, 0, y + 0.014), mid = at(L * 0.55, 0, y + 0.004), tip = at(L, 0, y - L * 0.42);
+        const l = at(L * 0.5, wide, y - L * 0.3 - 0.008), r = at(L * 0.5, -wide, y - L * 0.3 - 0.008);
+        const shade = (p) => green(0.55 + 0.62 * Math.min(1, Math.hypot(p[0], p[2]) / L)); // dark inside, bright tips
+        tri(root, l, mid, shade); tri(root, mid, r, shade); tri(mid, l, tip, shade); tri(mid, tip, r, shade);
+      }
+    }
+    for (let i = 0; i < 4; i++) { const p = (k) => [Math.cos(k * 1.571) * 0.012, 0.93, Math.sin(k * 1.571) * 0.012]; tri(p(i), p(i + 1), [0, 1.01, 0], green(1.1)); }
+  });
+  const simple = model((tri) => {
+    trunk(tri, 3, 0.2);
+    const TIERS = 5, SIDES = 7;
+    for (let t = 0; t < TIERS; t++) {
+      const y = 0.1 + 0.8 * (t / TIERS), top = Math.min(1.01, y + 0.36 - 0.02 * t), r = reach(y) * 0.98;
+      for (let i = 0; i < SIDES; i++) {
+        const p = (k, q) => { const a = ((k + 0.5 * (t % 2)) / SIDES) * Math.PI * 2; return [Math.cos(a) * r * q, y - r * 0.25 * q + 0.02 * (k % 2), Math.sin(a) * r * q]; };
+        tri(p(i, 0.9 + 0.2 * rnd(i % SIDES + t)), [0, top, 0], p(i + 1, 0.9 + 0.2 * rnd(((i + 1) % SIDES) + t)), (v) => green(v[1] === top ? 0.72 : 0.98));
+      }
+    }
+  });
+
+  // ---------- one material: the vertex shader scales, turns and plants every tree on the height map
+  const flat = { value: 0 };
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  material.onBeforeCompile = (sh) => {
+    sh.uniforms.heightMap = { value: terrain.map }; sh.uniforms.flatGround = flat;
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", `#include <common>\n${terrain.glsl}\nattribute vec4 tree; attribute float shade; uniform float flatGround;`)
+      .replace("#include <color_vertex>", "#include <color_vertex>\nif (vColor.g > vColor.r) vColor.rgb *= mix(vec3(0.72, 0.74, 0.95), vec3(1.5, 1.2, 0.85), shade);")
+      .replace("#include <beginnormal_vertex>", `
+        float tc = cos(tree.w), ts = sin(tree.w); mat3 turn = mat3(tc, 0.0, ts, 0.0, 1.0, 0.0, -ts, 0.0, tc);
+        vec3 objectNormal = turn * normal;`)
+      .replace("#include <begin_vertex>", `
+        float rad = ${R.toFixed(1)} + tree.y, hgt = mix(groundHeight(tree.x, tree.y), ${FLOOR.toFixed(1)}, flatGround);
+        float girth = 0.85 + 0.4 * fract(shade * 7.31); // slim ones and broad ones
+        vec3 transformed = turn * (position * vec3(girth, 1.0, girth)) * tree.z + vec3(-cos(tree.x) * rad, hgt - 0.15, sin(tree.x) * rad);`);
+    // both sides of a branch are lit like its outside
+    sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;");
+  };
+  const forest = layer("forest", world);
+  const kinds = [fine, simple].map((geo) => {
+    const tree = new THREE.InstancedBufferAttribute(new Float32Array(total * 4), 4), shade = new THREE.InstancedBufferAttribute(new Float32Array(total), 1);
+    tree.setUsage(THREE.DynamicDrawUsage); shade.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute("tree", tree); geo.setAttribute("shade", shade); geo.instanceCount = 0;
+    const mesh = new THREE.Mesh(geo, material); mesh.frustumCulled = false; // sorted by hand below
+    forest.add(mesh);
+    return { geo, tree, shade };
+  });
+
+  /** sorts the trees for this moment: behind the camera = skipped, near = fine, far = simple */
+  const forward = new THREE.Vector3();
+  const sort = (t) => {
+    camera.updateMatrixWorld(); camera.getWorldDirection(forward);
+    const l = Math.hypot(forward.x, forward.z) || 1, fx = forward.x / l, fz = forward.z / l;
+    const spread = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * 1.12, turn = (SPEED * t) / R;
+    const n = [0, 0];
+    for (let i = 0; i < list.length; i += 5) {
+      const a = list[i] - turn, r = R + list[i + 1];
+      const x = R - Math.cos(a) * r - camera.position.x, z = Math.sin(a) * r - camera.position.z;
+      const depth = x * fx + z * fz;
+      if (depth < -MARGIN || Math.abs(x * fz - z * fx) > Math.max(0, depth) * spread + MARGIN) continue;
+      const k = x * x + z * z < NEAR * NEAR ? 0 : 1, j = n[k]++, { tree, shade } = kinds[k];
+      tree.array[j * 4] = list[i]; tree.array[j * 4 + 1] = list[i + 1]; tree.array[j * 4 + 2] = list[i + 2]; tree.array[j * 4 + 3] = list[i + 3];
+      shade.array[j] = list[i + 4];
+    }
+    kinds.forEach(({ geo, tree, shade }, k) => {
+      geo.instanceCount = n[k];
+      for (const at of [tree, shade]) { at.clearUpdateRanges(); at.addUpdateRange(0, n[k] * at.itemSize); at.needsUpdate = true; }
+    });
+  };
+  const apply = (on) => {
+    forest.visible = on;
+    for (const n of ["trees", "treesOnRelief"]) layers[n].children[0].visible = !on; // the layer itself belongs to displacement
+  };
+  apply(false);
+  upgrades.gpuInstancing = { apply, total, update(t) { flat.value = layers.relief.visible ? 0 : 1; sort(t); }, drawn: () => kinds.map((k) => k.geo.instanceCount) };
 }
 
 // ============================================================ one entry point: same time + same settings = same picture
