@@ -41,7 +41,7 @@ const settings = {
   imageBasedLighting: true,
   slopeMasking: true,
   volumetricLight: true,
-  raymarchedSmoke: false,
+  raymarchedSmoke: true,
   gpuParticles: false,
   proceduralDestruction: false,
 };
@@ -1426,6 +1426,8 @@ upgrades.slopeMasking = { apply(on) { snowOn.value = on ? 1 : 0; } };
 // ============================================================ upgrade 8: volumetric light
 // The scene is drawn into an HDR image with its depth. Then, at half size, every pixel's view ray is walked through the
 // air: valley fog, sunlight between the beams (from the shadow map) and the headlight cone. Last: a small glow.
+/** the off-screen pictures and passes; the smoke of upgrade 9 uses them too, with or without the fog */
+const film = { smoke: null, fogOn: { value: 1 } };
 {
   const LAMP = new THREE.Vector3(0, 4.46, 5.5), AIM = new THREE.Vector3(0, -0.13, 1).normalize();
   const beam = new THREE.SpotLight("#ffdca4", 900, 80, 0.30, 0.8, 2); // the light that lands on the track
@@ -1436,6 +1438,7 @@ upgrades.slopeMasking = { apply(on) { snowOn.value = on ? 1 : 0; } };
   const HDR = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
   const full = new THREE.WebGLRenderTarget(4, 4, { ...HDR, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
   const air = new THREE.WebGLRenderTarget(4, 4, { ...HDR, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
+  const smokeAir = air.clone();
   const glow = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { ...HDR, depthBuffer: false }));
   const flatCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), page = new THREE.Scene();
   const triangle = new THREE.BufferGeometry();
@@ -1517,6 +1520,10 @@ upgrades.slopeMasking = { apply(on) { snowOn.value = on ? 1 : 0; } };
       gl_FragColor = vec4(light, through);
     }`);
 
+  const clear = pass({}, "void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); }");
+  const { unproject, view, eye, toSun, sunLight, cool, warm } = walk.uniforms;
+  Object.assign(film, { pass, shared, depthGlsl: DEPTH_GLSL, unproject, view, eye, toSun, sunLight, cool, warm });
+
   // ---------- glow: only what is brighter than sunlit snow, blurred both ways
   const bright = pass({ map: { value: full.texture }, texel: { value: new THREE.Vector2() } }, /* glsl */ `
     uniform sampler2D map; uniform vec2 texel;
@@ -1530,31 +1537,36 @@ upgrades.slopeMasking = { apply(on) { snowOn.value = on ? 1 : 0; } };
       gl_FragColor = vec4(c / all, 1.0); }`);
 
   // ---------- together: the half-size air is smoothed, but never across an edge in the depth
-  const finish = pass({ ...shared, map: { value: full.texture }, airMap: { value: air.texture }, glowMap: { value: glow[0].texture }, airSize: { value: new THREE.Vector2() } }, /* glsl */ `
+  const finish = pass({ ...shared, map: { value: full.texture }, airMap: { value: air.texture }, glowMap: { value: glow[0].texture }, airSize: { value: new THREE.Vector2() },
+    smokeMap: { value: smokeAir.texture }, smokeOn: { value: 0 }, fogOn: film.fogOn }, /* glsl */ `
     ${DEPTH_GLSL}
-    uniform sampler2D map; uniform sampler2D airMap; uniform sampler2D glowMap; uniform vec2 airSize;
+    uniform sampler2D map; uniform sampler2D airMap; uniform sampler2D glowMap; uniform vec2 airSize; uniform sampler2D smokeMap; uniform float smokeOn; uniform float fogOn;
     void main() {
-      float here = metres(texture2D(depthMap, vUv).r), all = 0.0; vec4 sum = vec4(0.0); vec2 base = floor(vUv * airSize - 0.5) + 0.5;
+      float here = metres(texture2D(depthMap, vUv).r), all = 0.0, allSmoke = 0.0; vec4 sum = vec4(0.0), smoke = vec4(0.0); vec2 base = floor(vUv * airSize - 0.5) + 0.5;
       for (int x = -1; x <= 2; x++) for (int y = -1; y <= 2; y++) {
         vec2 uv = (base + vec2(x, y)) / airSize, off = base + vec2(x, y) - vUv * airSize; float there = metres(texture2D(depthMap, uv).r);
         float w = exp(-dot(off, off) * 0.45) / (0.002 + abs(there - here) / here); sum += texture2D(airMap, uv) * w; all += w;
+        if (smokeOn > 0.5) { // whatever lies behind the plume (over 95 m away) counts as equally far
+          float k = exp(-dot(off, off) * 0.45) / (0.002 + abs(min(there, 95.0) - min(here, 95.0)) / min(here, 95.0)); smoke += texture2D(smokeMap, uv) * k; allSmoke += k;
+        }
       }
       sum /= all;
-      gl_FragColor = vec4(texture2D(map, vUv).rgb * sum.a + sum.rgb + texture2D(glowMap, vUv).rgb * 0.28, 1.0);
+      gl_FragColor = vec4(texture2D(map, vUv).rgb * sum.a + sum.rgb + texture2D(glowMap, vUv).rgb * 0.28 * fogOn, 1.0);
+      if (smokeOn > 0.5) { smoke /= allSmoke; gl_FragColor.rgb = gl_FragColor.rgb * smoke.a + smoke.rgb; }
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       gl_FragColor.rgb += (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; // no bands in smooth fog
     }`);
 
   const size = new THREE.Vector2();
-  upgrades.volumetricLight = {
-    apply(on) { lamp.visible = on; },
+  upgrades.volumetricLight = { apply(on) { lamp.visible = on; } };
+  Object.assign(film, {
     /** replaces the plain renderer.render */
-    render(t) {
+    render(t, flags) {
       renderer.getDrawingBufferSize(size);
       if (full.width !== size.x || full.height !== size.y) {
         full.setSize(size.x, size.y);
-        air.setSize(Math.ceil(size.x / 2), Math.ceil(size.y / 2));
+        for (const a of [air, smokeAir]) a.setSize(Math.ceil(size.x / 2), Math.ceil(size.y / 2));
         for (const g of glow) g.setSize(Math.ceil(size.x / 4), Math.ceil(size.y / 4));
       }
       renderer.setRenderTarget(full); renderer.render(scene, camera);
@@ -1565,7 +1577,9 @@ upgrades.slopeMasking = { apply(on) { snowOn.value = on ? 1 : 0; } };
       u.hasShadow.value = shadow ? 1 : 0; u.sunMap.value = shadow ? shadow.depthTexture : null; u.sunMatrix.value.copy(sun.shadow.matrix);
       u.toSun.value.copy(light.direction).normalize(); u.sunLight.value.copy(sun.color).multiplyScalar(sun.intensity);
       u.cool.value.set(...light.fog[0]); u.warm.value.set(...light.fog[1]);
-      draw(walk, air);
+      film.fogOn.value = flags.volumetricLight ? 1 : 0; finish.uniforms.smokeOn.value = flags.raymarchedSmoke ? 1 : 0;
+      draw(flags.volumetricLight ? walk : clear, air);
+      if (flags.raymarchedSmoke) draw(film.smoke, smokeAir);
       bright.uniforms.texel.value.set(1 / size.x, 1 / size.y); draw(bright, glow[0]);
       // the glow is as wide as 1/14 of the picture, whatever its size
       for (const [from, to, x, y] of [[0, 1, 0.0045, 0], [1, 0, 0, 0.0045 * camera.aspect]]) {
@@ -1574,7 +1588,124 @@ upgrades.slopeMasking = { apply(on) { snowOn.value = on ? 1 : 0; } };
       finish.uniforms.airSize.value.set(air.width, air.height);
       draw(finish, null);
     },
-  };
+  });
+}
+
+// ============================================================ upgrade 9: raymarched smoke
+// A real volume: a plume that follows the track, one puff per piston stroke, carved by a 64 x 64 x 64 noise block.
+{
+  // ---------- the noise block, tileable: red = Perlin with inverted Worley (billows), green = finer Worley (wisps)
+  const N = 64, data = new Uint8Array(N * N * N * 2);
+  {
+    const worley = (cells, seed) => { // distance to the nearest of one random point per cell, wrapped around
+      const pts = Float32Array.from({ length: cells ** 3 * 3 }, (_, i) => rnd(i + seed)), out = new Float32Array(N ** 3);
+      const wrap = (i) => (i + cells) % cells;
+      let o = 0;
+      for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const px = ((x + 0.5) / N) * cells, py = ((y + 0.5) / N) * cells, pz = ((z + 0.5) / N) * cells, cx = px | 0, cy = py | 0, cz = pz | 0;
+        let best = 9;
+        for (let k = -1; k < 2; k++) for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) {
+          const n = (wrap(cx + i) + cells * (wrap(cy + j) + cells * wrap(cz + k))) * 3;
+          const dx = cx + i + pts[n] - px, dy = cy + j + pts[n + 1] - py, dz = cz + k + pts[n + 2] - pz, d = dx * dx + dy * dy + dz * dz;
+          if (d < best) best = d;
+        }
+        out[o++] = 1 - Math.min(1, Math.sqrt(best)); // inverted: round blobs
+      }
+      return out;
+    };
+    const perlin = (cells, seed) => {
+      const g = Float32Array.from({ length: cells ** 3 * 3 }, (_, i) => rnd(i + seed) * 2 - 1), out = new Float32Array(N ** 3), ease = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+      let o = 0;
+      for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const px = (x / N) * cells, py = (y / N) * cells, pz = (z / N) * cells, ix = px | 0, iy = py | 0, iz = pz | 0, fx = px - ix, fy = py - iy, fz = pz - iz;
+        const wx = ease(fx), wy = ease(fy), wz = ease(fz); let sum = 0;
+        for (let c = 0; c < 8; c++) {
+          const i = c & 1, j = (c >> 1) & 1, k = c >> 2, n = (((ix + i) % cells) + cells * (((iy + j) % cells) + cells * ((iz + k) % cells))) * 3;
+          sum += (g[n] * (fx - i) + g[n + 1] * (fy - j) + g[n + 2] * (fz - k)) * (i ? wx : 1 - wx) * (j ? wy : 1 - wy) * (k ? wz : 1 - wz);
+        }
+        out[o++] = sum;
+      }
+      return out;
+    };
+    const p4 = perlin(4, 100), p8 = perlin(8, 900), w4 = worley(4, 3000), w8 = worley(8, 5000), w16 = worley(16, 9000);
+    for (let i = 0; i < N ** 3; i++) {
+      const p = 0.5 + 0.62 * (p4[i] + 0.5 * p8[i]), w = 0.62 * w4[i] + 0.38 * w8[i];
+      data[i * 2] = 255 * clamp01(0.35 * p + 0.9 * w - 0.06);
+      data[i * 2 + 1] = 255 * clamp01(0.6 * w8[i] + 0.4 * w16[i] + 0.1);
+    }
+  }
+  const block = new THREE.Data3DTexture(data, N, N, N);
+  Object.assign(block, { format: THREE.RGFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, wrapR: THREE.RepeatWrapping, needsUpdate: true });
+
+  // ---------- rgb = light from the smoke, a = how much of the picture behind it gets through
+  const LONG = 62, SPEED_BACK = 18; // metres of plume; metres per second it falls behind the engine
+  film.smoke = film.pass({
+    ...film.shared, unproject: film.unproject, view: film.view, eye: film.eye, toSun: film.toSun, sunLight: film.sunLight, cool: film.cool, warm: film.warm,
+    block: { value: block }, time: { value: 0 }, fogOn: film.fogOn,
+  }, /* glsl */ `
+    ${film.depthGlsl}
+    uniform mat4 unproject; uniform mat4 view; uniform vec3 eye; uniform vec3 toSun; uniform vec3 sunLight; uniform vec3 cool; uniform vec3 warm;
+    uniform highp sampler3D block; uniform float time; uniform float fogOn;
+    const float LONG = ${LONG.toFixed(1)}, BACK = ${SPEED_BACK.toFixed(1)}, GAP = ${(SPEED_BACK * PUFF_EVERY).toFixed(3)};
+    /** metres behind the chimney */
+    float behind(vec3 p) { return 4.1 - atan(p.z, ${R.toFixed(1)} - p.x) * ${R.toFixed(1)}; }
+    float density(vec3 p, bool fine) {
+      float d = behind(p);
+      if (d < -3.5 || d > LONG) return 0.0;
+      // the nearest point on the middle line of the plume, so puffs and noise bend with it instead of being sheared
+      float e = max(d, 0.0), high, slope;
+      for (int i = 0; i < 2; i++) {
+        high = 5.75 + 6.6 * (1.0 - exp(-e / 4.6)) + 0.12 * e; slope = 1.435 * exp(-e / 4.6) + 0.12;
+        e = max(e + (d - e + (p.y - high) * slope) / (1.0 + slope * slope), 0.0);
+      }
+      high = 5.75 + 6.6 * (1.0 - exp(-e / 4.6)) + 0.12 * e;
+      float side = length(vec2(${R.toFixed(1)} - p.x, p.z)) - ${R.toFixed(1)}, up = length(vec2(d - e, p.y - high)) * sign(p.y - high);
+      float along = e + 2.0 * (1.0 - exp(-e / 2.6)); // metres along the bent line
+      float wide = 0.42 + 2.5 * (1.0 - exp(-e / 8.0)) + 0.055 * e;
+      // every stroke pushes out one puff; further back they run into each other
+      float puff = 0.5 + 0.5 * cos((along - time * BACK) / GAP * 6.2831853), old = smoothstep(0.0, 34.0, e);
+      wide *= mix(0.50 + 0.72 * puff, 1.0, old);
+      float r2 = (side * side + up * up) / (wide * wide);
+      if (r2 > 1.7) return 0.0;
+      // the noise travels with the smoke and slowly churns
+      vec3 q = vec3(along - time * BACK, side, up - time * 0.9);
+      // two fixed sizes, blended: a size that changes along the plume would stretch the noise into streaks
+      float grow = smoothstep(2.0, 20.0, e), big = (grow < 1.0 ? texture(block, q / 7.0).r * (1.0 - grow) : 0.0) + (grow > 0.0 ? texture(block, q / 17.0).r * grow : 0.0), body = 1.0 - r2;
+      float s = body + (big - 0.56) * mix(2.1, 2.5, old);
+      if (fine && s > 0.0) s -= (1.0 - texture(block, q / 4.4 + 0.37).g) * mix(0.55, 0.70, old) * (1.0 - 0.55 * smoothstep(0.3, 1.0, s));
+      return smoothstep(0.0, 0.42, s) * mix(1.0, 0.30 + 0.70 * puff, 1.0 - old) * 2.1 / (1.0 + e / 13.0) * smoothstep(LONG, LONG - 26.0, d);
+    }
+    float phase(float c, float g) { return (1.0 - g * g) / pow(max(1.0 + g * g - 2.0 * g * c, 1e-3), 1.5); }
+    void main() {
+      float z = texture2D(depthMap, vUv).r;
+      vec4 v = unproject * vec4(vUv * 2.0 - 1.0, 1.0, 1.0); vec3 ray = v.xyz / v.w, dir = normalize(mat3(view) * ray);
+      float len = z >= 1.0 ? 1e4 : metres(z) * length(ray) / -ray.z; // the smoke stops where something solid begins
+      gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+      vec3 inv = 1.0 / (dir + vec3(1e-6)), t0 = (vec3(-9.0, 4.6, -60.0) - eye) * inv, t1 = (vec3(18.0, 27.0, 6.5) - eye) * inv, lo = min(t0, t1), hi = max(t0, t1);
+      float a = max(max(lo.x, lo.y), max(lo.z, 0.0)), b = min(min(hi.x, hi.y), min(hi.z, len));
+      if (b <= a) return;
+      float jitter = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+      float through = 1.0, c = dot(dir, toSun), ph = 0.55 * phase(c, 0.35) + 0.45 * phase(c, -0.15); vec3 sum = vec3(0.0);
+      const float STEPS = 132.0; float before = a;
+      for (float i = 0.0; i < STEPS; i++) { // short steps at the chimney, longer ones far away
+        float s = a + (b - a) * pow((i + jitter) / STEPS, 1.35), step_ = s - before; before = s;
+        vec3 p = eye + dir * s; float n = density(p, true);
+        if (n < 0.004) continue;
+        // four looks towards the sun: how much smoke is in between
+        float e = max(behind(p), 0.0), reach = 0.22 + 0.055 * min(e, 24.0), shade = 0.0, at = 0.0;
+        for (int k = 0; k < 4; k++) { float w = reach * (0.6 + 0.75 * float(k)); at += w; shade += density(p + toSun * (at - 0.5 * w), k < 2) * w; }
+        float lit = 0.84 * exp(-shade * 1.7) + 0.16 * exp(-shade * 0.30); // the second part: light that bounced inside
+        vec3 sky = mix(cool, warm, 0.30) * (1.15 + 0.75 * clamp((p.y - 7.0) / 14.0, 0.0, 1.0)) * mix(1.0, 0.62, clamp(n, 0.0, 1.0));
+        vec3 glow = sunLight * lit * ph * 0.42 + sky * 1.2 + vec3(1.0, 0.34, 0.08) * 0.9 * exp(-e * 1.3);
+        vec3 color = mix(vec3(0.42, 0.43, 0.46), vec3(0.86, 0.86, 0.88), smoothstep(0.5, 18.0, e)) * glow; // sooty at first, then steam
+        float haze = fogOn * (1.0 - exp(-0.0030 * s)); color = mix(color, mix(cool, warm, 0.12), haze);
+        float gone = 1.0 - exp(-n * step_ * 1.9);
+        sum += through * gone * color; through *= 1.0 - gone;
+        if (through < 0.01) { through = 0.0; break; }
+      }
+      gl_FragColor = vec4(sum, through);
+    }`);
+  upgrades.raymarchedSmoke = { apply(on) { layers.smoke.visible = !on; }, update(t) { film.smoke.uniforms.time.value = t % (STORY * 100); } };
 }
 
 // ============================================================ one entry point: same time + same settings = same picture
@@ -1587,7 +1718,7 @@ function renderAt(t, flags = settings) {
   setLight(flags);
   pose(t);
   for (const [name, up] of Object.entries(upgrades)) if (flags[name]) up.update?.(t);
-  if (flags.volumetricLight) upgrades.volumetricLight.render(t); else renderer.render(scene, camera);
+  if (flags.volumetricLight || flags.raymarchedSmoke) film.render(t, flags); else renderer.render(scene, camera);
 }
 
 const resize = () => {
