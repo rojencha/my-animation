@@ -40,7 +40,7 @@ const settings = {
   shadowMapping: true,
   imageBasedLighting: true,
   slopeMasking: true,
-  volumetricLight: false,
+  volumetricLight: true,
   raymarchedSmoke: false,
   gpuParticles: false,
   proceduralDestruction: false,
@@ -125,19 +125,21 @@ const hemi = new THREE.HemisphereLight("#ffffff", "#cfd8c8", 2.3);
 const sun = new THREE.DirectionalLight("#ffffff", 1.6);
 sun.position.set(0.7, 1, 0.75);
 scene.add(hemi, sun);
-/** the light of each look, decided in one place so the upgrades cannot overwrite each other; `sky` = what lights and mirrors in real materials */
-const TOY = { direction: sun.position.clone(), color: "#ffffff", sun: 1.6, hemi: 2.3, environment: 0, sky: null, background: COL.sky };
-const DAY = { direction: new THREE.Vector3(-0.75, 0.8, 0.8), color: "#fff1dc", sun: 4.2, hemi: 0.35, environment: 0.75, sky: null, background: "#8fb0cf" };
-const DUSK = { direction: new THREE.Vector3(-0.75, 0.62, 0.85), color: "#ffba84", sun: 3.7, hemi: 0, environment: 1.25, sky: null, background: "#2a2c46" };
+/** the light of each look, decided in one place so the upgrades cannot overwrite each other; `sky` = what lights and mirrors in real materials,
+ *  `fog` = the colour of the air away from the sun and towards it */
+const TOY = { direction: sun.position.clone(), color: "#ffffff", sun: 1.6, hemi: 2.3, environment: 0, sky: null, background: COL.sky, fog: [[0.42, 0.60, 0.82], [0.75, 0.78, 0.80]] };
+const DAY = { direction: new THREE.Vector3(-0.75, 0.8, 0.8), color: "#fff1dc", sun: 4.2, hemi: 0.35, environment: 0.75, sky: null, background: "#8fb0cf", fog: [[0.36, 0.45, 0.56], [0.80, 0.76, 0.70]] };
+const DUSK = { direction: new THREE.Vector3(-0.75, 0.62, 0.85), color: "#ffba84", sun: 3.7, hemi: 0, environment: 1.25, sky: null, background: "#2a2c46", fog: [[0.115, 0.115, 0.185], [0.52, 0.29, 0.19]] };
 let light = TOY;
 const setLight = (flags) => {
   light = flags.imageBasedLighting ? DUSK : flags.pbrMaterials ? DAY : TOY;
   const less = flags.shadowMapping && light !== DUSK ? 0.6 : 1; // less sky light, so shadows read
-  sun.color.set(light.color); sun.intensity = light.sun;
+  const late = flags.volumetricLight && light === DUSK ? 0.66 : 1; // a little later in the evening, so the headlight shows
+  sun.color.set(light.color); sun.intensity = light.sun * late;
   sun.position.copy(light.direction); sun.target.position.set(0, 0, 0);
   // the toy materials cannot use a sky image, so they keep a little plain sky light at dusk
   hemi.intensity = (light === DUSK && !flags.pbrMaterials ? 1.1 : light.hemi) * less;
-  scene.environment = light.sky; scene.environmentIntensity = light.environment * less;
+  scene.environment = light.sky; scene.environmentIntensity = light.environment * less * late;
   scene.background.set(light.background);
 };
 /** where shadows are drawn: pines around this point are kept even behind the camera */
@@ -1421,6 +1423,160 @@ const real = {};
 // Snow lies on every surface that faces up. The mask sits in the shaders of upgrade 4, so it needs the real materials.
 upgrades.slopeMasking = { apply(on) { snowOn.value = on ? 1 : 0; } };
 
+// ============================================================ upgrade 8: volumetric light
+// The scene is drawn into an HDR image with its depth. Then, at half size, every pixel's view ray is walked through the
+// air: valley fog, sunlight between the beams (from the shadow map) and the headlight cone. Last: a small glow.
+{
+  const LAMP = new THREE.Vector3(0, 4.46, 5.5), AIM = new THREE.Vector3(0, -0.13, 1).normalize();
+  const beam = new THREE.SpotLight("#ffdca4", 900, 80, 0.30, 0.8, 2); // the light that lands on the track
+  beam.position.copy(LAMP); beam.target.position.copy(LAMP).addScaledVector(AIM, 20);
+  const lamp = layer("headlight", scene); lamp.add(beam, beam.target); lamp.visible = false;
+
+  // ---------- targets: full size with depth, half size for the air, quarter size for the glow
+  const HDR = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
+  const full = new THREE.WebGLRenderTarget(4, 4, { ...HDR, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) });
+  const air = new THREE.WebGLRenderTarget(4, 4, { ...HDR, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
+  const glow = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { ...HDR, depthBuffer: false }));
+  const flatCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), page = new THREE.Scene();
+  const triangle = new THREE.BufferGeometry();
+  triangle.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  const quad = new THREE.Mesh(triangle); quad.frustumCulled = false; page.add(quad);
+  const pass = (uniforms, fragmentShader) => new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false, uniforms, fragmentShader: `varying vec2 vUv;\n${fragmentShader}`,
+    vertexShader: "varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+  });
+  const draw = (material, target) => { quad.material = material; renderer.setRenderTarget(target); renderer.render(page, flatCamera); };
+
+  const DEPTH_GLSL = /* glsl */ `
+    uniform highp sampler2D depthMap; uniform vec2 nearFar;
+    float metres(float d) { return nearFar.x * nearFar.y / (nearFar.y - d * (nearFar.y - nearFar.x)); } // along the view axis`;
+  const shared = { depthMap: { value: full.depthTexture }, nearFar: { value: new THREE.Vector2() } };
+
+  // ---------- the air: rgb = light added, a = how much of the scene still gets through
+  const walk = pass({
+    ...shared, unproject: { value: new THREE.Matrix4() }, view: { value: new THREE.Matrix4() }, eye: { value: new THREE.Vector3() }, turn: { value: 0 }, time: { value: 0 },
+    sunMap: { value: null }, sunMatrix: { value: new THREE.Matrix4() }, hasShadow: { value: 0 }, toSun: { value: new THREE.Vector3() }, sunLight: { value: new THREE.Color() },
+    cool: { value: new THREE.Color() }, warm: { value: new THREE.Color() }, lampAt: { value: LAMP }, lampAim: { value: AIM },
+  }, /* glsl */ `
+    ${DEPTH_GLSL}
+    ${SURFACE_GLSL}
+    uniform mat4 unproject; uniform mat4 view; uniform vec3 eye; uniform float turn; uniform float time;
+    uniform highp sampler2DShadow sunMap; uniform mat4 sunMatrix; uniform float hasShadow; uniform vec3 toSun; uniform vec3 sunLight;
+    uniform vec3 cool; uniform vec3 warm; uniform vec3 lampAt; uniform vec3 lampAim;
+    const float FALL = 0.047, DECK = 0.0032, EVEN = 0.0005; // fog gets thinner upwards; its density at deck height; a little everywhere
+    /** fog between the eye and a point, exactly */
+    float fogDepth(vec3 dir, float len) {
+      float k = FALL * dir.y, a = abs(k * len) < 1e-3 ? len : (1.0 - exp(-k * len)) / k;
+      return DECK * exp(-FALL * eye.y) * a + EVEN * len;
+    }
+    float density(vec3 p) { return DECK * exp(-FALL * max(p.y, -45.0)) + EVEN; }
+    /** drifting wisps that belong to the valley, not to the train */
+    float wisps(vec3 p) {
+      p.x -= ${R.toFixed(1)}; float c = cos(turn), s = sin(turn);
+      vec3 q = vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z) * vec3(0.10, 0.16, 0.10) + vec3(time * 0.12, -time * 0.05, 0.0);
+      return smoothstep(0.25, 0.80, 0.65 * noise3(q) + 0.35 * noise3(q * 2.7 + 9.0)) * 1.9 + 0.1;
+    }
+    float inSun(vec3 p) {
+      if (hasShadow < 0.5) return 1.0;
+      vec3 c = (sunMatrix * vec4(p, 1.0)).xyz;
+      if (min(min(c.x, c.y), min(1.0 - c.x, 1.0 - c.y)) < 0.0 || c.z > 1.0) return 1.0;
+      return texture(sunMap, vec3(c.xy, c.z - 0.0004));
+    }
+    float phase(float c, float g) { return (1.0 - g * g) / pow(max(1.0 + g * g - 2.0 * g * c, 1e-3), 1.5); } // 1 = the same in all directions
+    void main() {
+      float d = texture2D(depthMap, vUv).r;
+      vec4 v = unproject * vec4(vUv * 2.0 - 1.0, 1.0, 1.0); vec3 ray = v.xyz / v.w;
+      vec3 dir = normalize(mat3(view) * ray); float slant = length(ray) / -ray.z;
+      float len = d >= 1.0 ? 700.0 : min(metres(d) * slant, 700.0);
+      float jitter = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+
+      // valley fog, coloured by the sky behind it
+      float through = exp(-fogDepth(dir, len)), facing = clamp(dot(normalize(dir.xz), normalize(toSun.xz)) * 0.5 + 0.5, 0.0, 1.0);
+      vec3 light = mix(cool, warm, facing * facing) * (1.0 - through);
+
+      // sunlight in the air: 48 steps, dark where the bridge or a mountain is in the way
+      { float far = min(len, 170.0), step_ = far / 48.0, ph = 0.6 + 0.4 * phase(dot(dir, toSun), 0.55); vec3 sum = vec3(0.0);
+        for (int i = 0; i < 48; i++) {
+          float s = (float(i) + jitter) * step_; vec3 p = eye + dir * s;
+          sum += sunLight * inSun(p) * density(p) * wisps(p) * exp(-fogDepth(dir, s)) * step_;
+        }
+        light += sum * ph * 0.085; }
+
+      // the headlight: 72 steps, only on the part of the ray that lies in front of the lamp
+      { float a = 0.0, b = min(len, 75.0), z0 = eye.z - lampAt.z;
+        if (abs(dir.z) > 1e-4) { float cut = -z0 / dir.z; if (dir.z < 0.0) b = min(b, cut); else a = max(a, cut); }
+        if (b > a) {
+          float step_ = (b - a) / 72.0, sum = 0.0;
+          for (int i = 0; i < 72; i++) {
+            vec3 p = eye + dir * (a + (float(i) + jitter) * step_), l = p - lampAt; float r2 = dot(l, l), r = sqrt(r2), c = dot(l, lampAim) / max(r, 1e-3);
+            float cone = smoothstep(0.962, 0.996, c) + 0.05 * smoothstep(0.5, 1.0, c);
+            sum += cone / (r2 * 0.35 + 1.2 + 1.1 * r) * exp(-0.016 * r) * (0.35 + 0.65 * wisps(p * 1.0)) * (0.55 + 0.45 * phase(dot(l, -dir) / max(r, 1e-3), 0.45)) * step_;
+          }
+          light += vec3(1.0, 0.80, 0.52) * sum * 0.50;
+        } }
+      gl_FragColor = vec4(light, through);
+    }`);
+
+  // ---------- glow: only what is brighter than sunlit snow, blurred both ways
+  const bright = pass({ map: { value: full.texture }, texel: { value: new THREE.Vector2() } }, /* glsl */ `
+    uniform sampler2D map; uniform vec2 texel;
+    void main() { vec3 c = vec3(0.0);
+      for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) c += min(texture2D(map, vUv + (vec2(x, y) * 2.0 - 1.0) * texel).rgb, vec3(12.0)) * 0.25;
+      float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(1.7, 2.8, l), 1.0); }`);
+  const blur = pass({ map: { value: null }, way: { value: new THREE.Vector2() } }, /* glsl */ `
+    uniform sampler2D map; uniform vec2 way;
+    void main() { vec3 c = vec3(0.0); float all = 0.0;
+      for (int i = -8; i <= 8; i++) { float w = exp(-float(i * i) / 22.0); c += texture2D(map, vUv + way * float(i)).rgb * w; all += w; }
+      gl_FragColor = vec4(c / all, 1.0); }`);
+
+  // ---------- together: the half-size air is smoothed, but never across an edge in the depth
+  const finish = pass({ ...shared, map: { value: full.texture }, airMap: { value: air.texture }, glowMap: { value: glow[0].texture }, airSize: { value: new THREE.Vector2() } }, /* glsl */ `
+    ${DEPTH_GLSL}
+    uniform sampler2D map; uniform sampler2D airMap; uniform sampler2D glowMap; uniform vec2 airSize;
+    void main() {
+      float here = metres(texture2D(depthMap, vUv).r), all = 0.0; vec4 sum = vec4(0.0); vec2 base = floor(vUv * airSize - 0.5) + 0.5;
+      for (int x = -1; x <= 2; x++) for (int y = -1; y <= 2; y++) {
+        vec2 uv = (base + vec2(x, y)) / airSize, off = base + vec2(x, y) - vUv * airSize; float there = metres(texture2D(depthMap, uv).r);
+        float w = exp(-dot(off, off) * 0.45) / (0.002 + abs(there - here) / here); sum += texture2D(airMap, uv) * w; all += w;
+      }
+      sum /= all;
+      gl_FragColor = vec4(texture2D(map, vUv).rgb * sum.a + sum.rgb + texture2D(glowMap, vUv).rgb * 0.28, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      gl_FragColor.rgb += (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; // no bands in smooth fog
+    }`);
+
+  const size = new THREE.Vector2();
+  upgrades.volumetricLight = {
+    apply(on) { lamp.visible = on; },
+    /** replaces the plain renderer.render */
+    render(t) {
+      renderer.getDrawingBufferSize(size);
+      if (full.width !== size.x || full.height !== size.y) {
+        full.setSize(size.x, size.y);
+        air.setSize(Math.ceil(size.x / 2), Math.ceil(size.y / 2));
+        for (const g of glow) g.setSize(Math.ceil(size.x / 4), Math.ceil(size.y / 4));
+      }
+      renderer.setRenderTarget(full); renderer.render(scene, camera);
+      const u = walk.uniforms, shadow = sun.castShadow && sun.shadow.map;
+      shared.nearFar.value.set(camera.near, camera.far);
+      u.unproject.value.copy(camera.projectionMatrixInverse); u.view.value.copy(camera.matrixWorld); u.eye.value.copy(camera.position);
+      u.turn.value = (SPEED * t) / R; u.time.value = t % STORY;
+      u.hasShadow.value = shadow ? 1 : 0; u.sunMap.value = shadow ? shadow.depthTexture : null; u.sunMatrix.value.copy(sun.shadow.matrix);
+      u.toSun.value.copy(light.direction).normalize(); u.sunLight.value.copy(sun.color).multiplyScalar(sun.intensity);
+      u.cool.value.set(...light.fog[0]); u.warm.value.set(...light.fog[1]);
+      draw(walk, air);
+      bright.uniforms.texel.value.set(1 / size.x, 1 / size.y); draw(bright, glow[0]);
+      // the glow is as wide as 1/14 of the picture, whatever its size
+      for (const [from, to, x, y] of [[0, 1, 0.0045, 0], [1, 0, 0, 0.0045 * camera.aspect]]) {
+        blur.uniforms.map.value = glow[from].texture; blur.uniforms.way.value.set(x, y); draw(blur, glow[to]);
+      }
+      finish.uniforms.airSize.value.set(air.width, air.height);
+      draw(finish, null);
+    },
+  };
+}
+
 // ============================================================ one entry point: same time + same settings = same picture
 const applied = {};
 function renderAt(t, flags = settings) {
@@ -1431,7 +1587,7 @@ function renderAt(t, flags = settings) {
   setLight(flags);
   pose(t);
   for (const [name, up] of Object.entries(upgrades)) if (flags[name]) up.update?.(t);
-  renderer.render(scene, camera);
+  if (flags.volumetricLight) upgrades.volumetricLight.render(t); else renderer.render(scene, camera);
 }
 
 const resize = () => {
